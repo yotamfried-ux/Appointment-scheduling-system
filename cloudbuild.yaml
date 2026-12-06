@@ -1,0 +1,20 @@
+# Cloud Build CI for Appointment-scheduling-system (tori-appointments-d2r)
+steps:
+  - name: 'node:22'
+    entrypoint: 'bash'
+    args:
+      - '-c'
+      - |
+        npm ci
+        npm run lint
+        npm run typecheck
+        npm test
+        export SUPABASE_SECRET_KEY="sb_secret_$(openssl rand -hex 16)"
+        export NEXT_PUBLIC_SUPABASE_URL="http://127.0.0.1:54321"
+        export NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY="sb_publishable_ci_placeholder"
+        npm run build
+        npm run check:bundle
+
+options:
+  logging: CLOUD_LOGGING_ONLY
+  machineType: 'E2_MEDIUM'

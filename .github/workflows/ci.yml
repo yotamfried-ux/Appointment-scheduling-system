@@ -1,8 +1,15 @@
 name: CI
 on:
   pull_request:
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
   push:
-    branches: [main, "test/**"]
+    branches: [main]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+  workflow_dispatch:
 permissions:
   contents: read
 concurrency:
@@ -32,6 +39,7 @@ jobs:
 
   e2e:
     name: E2E (Playwright · mobile + desktop · axe)
+    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'run-e2e')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -60,6 +68,7 @@ jobs:
 
   database:
     name: DB (migrations · pgTAP · schema lint)
+    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'run-e2e')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

@@ -1,8 +1,15 @@
 name: Real Supabase | Availability + Owner Modality
 on:
   pull_request:
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
   push:
-    branches: [main, "test/**"]
+    branches: [main]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+  workflow_dispatch:
 permissions:
   contents: read
 concurrency:
