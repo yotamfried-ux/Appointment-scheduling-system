@@ -1,3 +1,5 @@
+> **[INFRASTRUCTURE.md](INFRASTRUCTURE.md) (2026-12-11):** Hosted **Supabase** and **Vercel** are **RETIRED**. This project runs on **Google Cloud Run** (`tori-appointments-staging` in `tori-appointments-d2r`) + **Cloud SQL** (`tori_db` in `d2r-shared-pg`). Do NOT use Supabase or Vercel connectors/MCPs.
+
 # CLAUDE.md — Appointment Scheduling System
 
 Multi-tenant appointment-booking SaaS for small businesses (Hebrew/RTL first). Rebuild of "Project 8" on Next.js + Supabase + Vercel.
@@ -24,3 +26,17 @@ Full register (installed / deliberately skipped / later): `docs/06-tooling-regis
 - MCP (`.mcp.json`, pinned): Playwright, Chrome DevTools. Project commands: `/design-review` (needs a live preview), `/pragmatic-code-review`. Built-in: `/security-review`, `/code-review`, `/simplify`.
 - Cloud connectors: Supabase (`get_advisors` after every DDL), Vercel, GitHub, Context7 (current docs before any library API), Figma.
 - Security scanners: gitleaks, trivy, osv-scanner (CI + local), CodeQL (CI).
+
+
+## Mandatory Infrastructure Rules (All AI Agents)
+
+1. **Read `INFRASTRUCTURE.md` and `docs/infrastructure/manifest.json` first** before planning or implementing any task.
+2. **Determine the target environment** (local, CI, staging, or production) before running commands.
+3. **Verify infrastructure facts** against live cloud/repo configuration when documentation appears outdated or contradictory.
+4. **Use only verified infrastructure** appropriate to this project and environment (see `INFRASTRUCTURE.md`).
+5. **NEVER initialize a retired provider** (e.g., Supabase, Vercel, Render, Hetzner n8n, Azure, Upstash) based on historical documentation.
+6. **Never assume infrastructure used in another project** applies to this project.
+7. **Use the correct verification and deployment commands** documented in `INFRASTRUCTURE.md`.
+8. **Respect the Zero Local Projects policy:** prefer GitHub APIs, remote CI, and GCP over downloading/running heavyweight stacks locally.
+9. **Update `INFRASTRUCTURE.md` and `docs/infrastructure/manifest.json`** whenever infrastructure changes.
+10. **Escalate genuine unresolved infrastructure contradictions** rather than guessing.
