@@ -1,3 +1,5 @@
+> **[INFRASTRUCTURE.md](INFRASTRUCTURE.md) (2026-12-11):** המערכת עברה מ-Supabase ו-Vercel ל-**Google Cloud** (`tori-appointments-d2r`: Cloud Run `tori-appointments-staging` + Cloud SQL `tori_db` ב-`d2r-shared-pg`). אין לאתחל Supabase או Vercel.
+
 # Appointment Scheduling System
 
 מערכת SaaS רב-דיירית לקביעת תורים לעסקים קטנים (בנייה מחדש של Project 8 על Supabase + Vercel).

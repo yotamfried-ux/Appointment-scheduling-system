@@ -1,0 +1,79 @@
+{
+  "schema_version": "1.0.0",
+  "project_name": "Appointment-scheduling-system (Tori)",
+  "repository": "yotamfried-ux/Appointment-scheduling-system",
+  "last_verified": "2026-12-11",
+  "classification": "MIGRATED",
+  "gcp_project_ids": [
+    "tori-appointments-d2r",
+    "d2r-management"
+  ],
+  "active_providers": [
+    {
+      "layer": "Application Hosting",
+      "name": "Google Cloud Run",
+      "resource": "tori-appointments-staging (us-central1)",
+      "status": "ACTIVE"
+    },
+    {
+      "layer": "Migration Jobs",
+      "name": "Google Cloud Run Jobs",
+      "resource": "auth-migrator, pg-migrator, tori-schema-sync",
+      "status": "ACTIVE"
+    },
+    {
+      "layer": "Database",
+      "name": "Google Cloud SQL (PostgreSQL)",
+      "resource": "d2r-shared-pg / tori_db (29 tables, cross-project in d2r-management)",
+      "status": "ACTIVE_SHARED"
+    },
+    {
+      "layer": "Email",
+      "name": "Resend",
+      "resource": "RESEND_API_KEY, RESEND_WEBHOOK_SECRET, EMAIL_FROM",
+      "status": "ACTIVE"
+    },
+    {
+      "layer": "Secrets",
+      "name": "Google Secret Manager",
+      "resource": "17 secrets in tori-appointments-d2r",
+      "status": "ACTIVE"
+    },
+    {
+      "layer": "CI/CD",
+      "name": "Google Cloud Build + GitHub Actions",
+      "resource": "cloudbuild.yaml, .github/workflows/ci.yml",
+      "status": "ACTIVE"
+    }
+  ],
+  "retired_providers": [
+    {
+      "name": "Supabase",
+      "status": "RETIRED",
+      "note": "appointment-system-frankfurt migrated to Cloud SQL tori_db (29/29 tables). Historical supabase/migrations/*.sql retained as PostgreSQL schema source."
+    },
+    {
+      "name": "Vercel",
+      "status": "RETIRED",
+      "note": "Migrated to Cloud Run tori-appointments-staging."
+    }
+  ],
+  "required_env_vars": [
+    "CLOUD_SQL_DATABASE_URL",
+    "APP_URL",
+    "NEXT_PUBLIC_SITE_URL",
+    "BOOKING_TOKEN_SECRET",
+    "CRON_SECRET",
+    "RESEND_API_KEY",
+    "RESEND_WEBHOOK_SECRET",
+    "EMAIL_FROM"
+  ],
+  "evidence": [
+    "gcloud run services list --project=tori-appointments-d2r",
+    "gcloud run jobs list --project=tori-appointments-d2r",
+    "gcloud secrets list --project=tori-appointments-d2r"
+  ],
+  "unresolved_questions": [
+    "Custom domain cutover (turim.d2ryf.com) and removal of transitional SUPABASE_* env vars."
+  ]
+}
