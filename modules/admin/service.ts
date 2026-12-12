@@ -1,5 +1,5 @@
 import "server-only";
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { SupabaseClient } from "@/lib/cloudsql-client";
 import type { AdminBusiness, AdminSystemError, DashboardMetrics } from "./types";
 
 /**

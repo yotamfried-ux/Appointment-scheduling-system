@@ -53,3 +53,4 @@ graphify-out/
 strix_runs/
 strix-credentials.txt
 .vitest/
+.env*
