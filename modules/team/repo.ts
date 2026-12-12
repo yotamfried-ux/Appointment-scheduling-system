@@ -1,6 +1,6 @@
 import "server-only";
 // Team settings repository: runs with the USER's client, so RLS (members read) and the audited admin RPCs are the authority. No secret-key client here.
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { SupabaseClient } from "@/lib/cloudsql-client";
 import { mapTeamError, type TeamErrorCode, type TeamPersonRow } from "@/modules/team/schema";
 import type { RuleRow } from "@/modules/availability/schema";
 import type { TeamException, TeamRule } from "@/modules/availability/team";

@@ -1,6 +1,6 @@
 import "server-only";
 // Catalog service: runs with the USER's client, so RLS (members read, admins write) is the authority.
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { SupabaseClient } from "@/lib/cloudsql-client";
 import { mapCatalogError, toCents, type CatalogErrorCode, type ServiceInput, type ServiceRow } from "@/modules/catalog/schema";
 
 export type CatalogResult = { ok: true } | { ok: false; code: CatalogErrorCode };
