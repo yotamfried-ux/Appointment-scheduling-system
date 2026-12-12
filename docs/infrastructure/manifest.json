@@ -2,8 +2,8 @@
   "schema_version": "1.0.0",
   "project_name": "Appointment-scheduling-system (Tori)",
   "repository": "yotamfried-ux/Appointment-scheduling-system",
-  "last_verified": "2026-12-11",
-  "classification": "MIGRATED",
+  "last_verified": "2026-12-12",
+  "classification": "PARTIALLY_MIGRATED",
   "gcp_project_ids": [
     "tori-appointments-d2r",
     "d2r-management"
@@ -44,18 +44,30 @@
       "name": "Google Cloud Build + GitHub Actions",
       "resource": "cloudbuild.yaml, .github/workflows/ci.yml",
       "status": "ACTIVE"
+    },
+    {
+      "layer": "Legacy Auth & Data API (Transitional)",
+      "name": "Supabase",
+      "resource": "appointment-system-frankfurt (abhadytskhgwkrlmceew) — still actively receiving traffic and referenced by @supabase/ssr & @supabase/supabase-js",
+      "status": "ACTIVE_DEPENDENCY"
+    },
+    {
+      "layer": "Scheduled Jobs (Transitional)",
+      "name": "Vercel Legacy Cron Jobs",
+      "resource": "appointment-scheduling-system (/api/jobs/maintenance, monitor, outbox, reminders, waitlist) — Cloud Scheduler API not yet enabled in tori-appointments-d2r",
+      "status": "ACTIVE_DEPENDENCY"
     }
   ],
   "retired_providers": [
     {
       "name": "Supabase",
-      "status": "RETIRED",
-      "note": "appointment-system-frankfurt migrated to Cloud SQL tori_db (29/29 tables). Historical supabase/migrations/*.sql retained as PostgreSQL schema source."
+      "status": "MIGRATION_REQUIRED",
+      "note": "Database schema migrated to Cloud SQL tori_db (29/29 tables), but tori-appointments-staging and package.json still actively depend on Supabase (abhadytskhgwkrlmceew). Do NOT delete until runtime cutover is complete."
     },
     {
       "name": "Vercel",
-      "status": "RETIRED",
-      "note": "Migrated to Cloud Run tori-appointments-staging."
+      "status": "ACTIVE_DEPENDENCY",
+      "note": "Custom domain turim.d2ryf.com already CNAMEs to ghs.googlehosted.com (Cloud Run), but 5 Legacy Cron Jobs still run on Vercel. Migrate crons to Cloud Scheduler before disconnecting Vercel."
     }
   ],
   "required_env_vars": [
@@ -74,6 +86,6 @@
     "gcloud secrets list --project=tori-appointments-d2r"
   ],
   "unresolved_questions": [
-    "Custom domain cutover (turim.d2ryf.com) and removal of transitional SUPABASE_* env vars."
+    "Migrate 5 active Vercel Legacy Cron Jobs (/api/jobs/*) to Google Cloud Scheduler in tori-appointments-d2r and remove @supabase/* runtime dependencies + SUPABASE_* env vars before deleting Supabase project abhadytskhgwkrlmceew or disconnecting Vercel."
   ]
 }

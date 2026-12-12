@@ -1,7 +1,7 @@
 # Appointment-scheduling-system (Tori) Infrastructure Contract (Canonical)
 
-**Last Verified:** 2026-12-11
-**Classification:** `MIGRATED`
+**Last Verified:** 2026-12-12
+**Classification:** `PARTIALLY_MIGRATED`
 **Purpose:** Multi-tenant Hebrew/RTL appointment scheduling SaaS (turim.d2ryf.com).
 **GCP Project(s):** `tori-appointments-d2r`, `d2r-management`
 
@@ -22,8 +22,8 @@
 
 ## 2. Retired / Superseded Providers
 
-- **Supabase** (`RETIRED`): appointment-system-frankfurt migrated to Cloud SQL tori_db (29/29 tables). Historical supabase/migrations/*.sql retained as PostgreSQL schema source.
-- **Vercel** (`RETIRED`): Migrated to Cloud Run tori-appointments-staging.
+- **Supabase** (`ACTIVE_DEPENDENCY` / `MIGRATION_REQUIRED`): Database schema migrated to Cloud SQL `tori_db` (29/29 tables), **but `tori-appointments-staging` and `package.json` (`@supabase/ssr`, `@supabase/supabase-js`) still actively depend on Supabase (`appointment-system-frankfurt`, ref `abhadytskhgwkrlmceew`)**. Do NOT delete `abhadytskhgwkrlmceew` until runtime cutover is complete.
+- **Vercel** (`ACTIVE_DEPENDENCY`): Custom domain `turim.d2ryf.com` already CNAMEs to `ghs.googlehosted.com` (Cloud Run `tori-appointments-staging`), **but 5 active Legacy Cron Jobs (`/api/jobs/maintenance`, `monitor`, `outbox`, `reminders`, `waitlist`) still run on Vercel** because Cloud Scheduler API is not yet enabled in `tori-appointments-d2r`. Migrate crons to Cloud Scheduler before disconnecting Vercel.
 
 ---
 
@@ -57,4 +57,4 @@
 
 ## 6. Unresolved Questions / Limitations
 
-- Custom domain cutover (turim.d2ryf.com) and removal of transitional SUPABASE_* env vars.
+- Migrate 5 active Vercel Legacy Cron Jobs (`/api/jobs/*`) to Google Cloud Scheduler in `tori-appointments-d2r` and remove `@supabase/*` runtime dependencies + `SUPABASE_*` env vars before deleting Supabase project `abhadytskhgwkrlmceew` or disconnecting Vercel.
