@@ -20,8 +20,14 @@ export function checkEnv(env) {
   const need = (n, test, why) => (!has(n) ? err(n, "missing") : test && !test(env[n]) ? err(n, why) : undefined);
   const strong = (n, min) => need(n, (v) => v.length >= min && !WEAK.test(v), `at least ${min} characters and not a placeholder or test value`);
 
-  // Database (Cloud SQL)
-  need("CLOUD_SQL_DATABASE_URL", (v) => /^postgres(ql)?:\/\//.test(v) && !LOCAL_HOST.test(v), "must be the production PostgreSQL connection URL, not a local one");
+  // Database (Cloud SQL: DATABASE_URL or CLOUD_SQL_DATABASE_URL)
+  const dbUrl = env.DATABASE_URL?.trim() || env.CLOUD_SQL_DATABASE_URL?.trim();
+  const dbKey = env.DATABASE_URL?.trim() ? "DATABASE_URL" : "CLOUD_SQL_DATABASE_URL";
+  if (!dbUrl) {
+    err("CLOUD_SQL_DATABASE_URL", "missing");
+  } else if (!/^postgres(ql)?:\/\//.test(dbUrl) || LOCAL_HOST.test(dbUrl)) {
+    err(dbKey, "must be the production PostgreSQL connection URL, not a local one");
+  }
   // signing / cron
   strong("BOOKING_TOKEN_SECRET", 32);
   strong("CRON_SECRET", 16);

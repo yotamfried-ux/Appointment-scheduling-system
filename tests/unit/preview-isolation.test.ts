@@ -51,10 +51,20 @@ describe("Preview Isolation & Protection", () => {
       delete process.env.CLOUD_SQL_DATABASE_URL;
       await expect(createClient()).rejects.toThrow("Database is disabled in this Preview environment");
     });
-    it("createClient and systemDb throw NOT_MIGRATED outside preview", async () => {
+    it("createClient and systemDb fail closed when DATABASE_URL is missing outside preview", async () => {
       process.env.APP_ENV = "production";
-      await expect(createClient()).rejects.toThrow("NOT_MIGRATED");
-      expect(() => systemDb()).toThrow("NOT_MIGRATED");
+      delete process.env.DATABASE_URL;
+      delete process.env.CLOUD_SQL_DATABASE_URL;
+      await expect(createClient()).rejects.toThrow("system-db is not configured");
+      expect(() => systemDb()).toThrow("system-db is not configured");
+    });
+    it("createClient and systemDb return pg-backed client with auth stubbed as NOT_MIGRATED", async () => {
+      process.env.APP_ENV = "production";
+      process.env.DATABASE_URL = "postgresql://tori_app:pw@/tori_db?host=/cloudsql/d2r-management:us-central1:d2r-shared-pg";
+      const client = await createClient();
+      expect(typeof client.from).toBe("function");
+      expect(typeof systemDb().from).toBe("function");
+      await expect(client.auth.getUser()).rejects.toThrow("NOT_MIGRATED");
     });
   });
 

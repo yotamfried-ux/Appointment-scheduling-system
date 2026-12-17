@@ -13,7 +13,7 @@ export function isPreviewWithoutDb(): boolean {
     return false;
   }
 
-  const dbUrl = process.env.CLOUD_SQL_DATABASE_URL;
+  const dbUrl = process.env.DATABASE_URL || process.env.CLOUD_SQL_DATABASE_URL;
   if (!dbUrl || dbUrl.trim() === "") {
     return true;
   }
