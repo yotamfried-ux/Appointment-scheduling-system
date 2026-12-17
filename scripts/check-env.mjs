@@ -2,11 +2,11 @@
 // Production environment gate (OPS-08, docs/05 §5.5): run before a production deploy. It fails closed on anything that would run live with a
 // placeholder, a test switch or a missing secret. It prints variable NAMES and reasons only, never a value.
 //   node scripts/check-env.mjs            (reads process.env)
-//   VERCEL_ENV=production npm run check:env
+//   APP_ENV=production npm run check:env
 import { pathToFileURL } from "node:url";
 
 const WEAK = /(e2e|dev-only|changeme|change-me|example|placeholder|password|secret123|0123456789abcdef)/i;
-const LOCAL_HOST = /(^|\/\/)(localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])(:|\/|$)/i;
+const LOCAL_HOST = /(^|\/\/|@)(localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])(:|\/|$)/i;
 
 /** @param {Record<string, string | undefined>} env */
 export function checkEnv(env) {
@@ -20,10 +20,8 @@ export function checkEnv(env) {
   const need = (n, test, why) => (!has(n) ? err(n, "missing") : test && !test(env[n]) ? err(n, why) : undefined);
   const strong = (n, min) => need(n, (v) => v.length >= min && !WEAK.test(v), `at least ${min} characters and not a placeholder or test value`);
 
-  // Supabase
-  need("NEXT_PUBLIC_SUPABASE_URL", (v) => v.startsWith("https://") && !LOCAL_HOST.test(v), "must be the https URL of the production project, not a local one");
-  need("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY");
-  need("SUPABASE_SECRET_KEY", (v) => v !== env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, "must differ from the publishable key");
+  // Database (Cloud SQL)
+  need("CLOUD_SQL_DATABASE_URL", (v) => /^postgres(ql)?:\/\//.test(v) && !LOCAL_HOST.test(v), "must be the production PostgreSQL connection URL, not a local one");
   // signing / cron
   strong("BOOKING_TOKEN_SECRET", 32);
   strong("CRON_SECRET", 16);
@@ -53,9 +51,9 @@ export function checkEnv(env) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  if (process.argv.includes("--if-production") && process.env.VERCEL_ENV !== "production") process.exit(0); // wired into `npm run build`: only a production deploy is gated
-  if (process.env.VERCEL_ENV && process.env.VERCEL_ENV !== "production" && !process.argv.includes("--force")) {
-    console.log(`check-env: skipped (VERCEL_ENV=${process.env.VERCEL_ENV}); run with VERCEL_ENV=production or --force`);
+  if (process.argv.includes("--if-production") && process.env.APP_ENV !== "production") process.exit(0); // wired into `npm run build`: only a production deploy is gated
+  if (process.env.APP_ENV && process.env.APP_ENV !== "production" && !process.argv.includes("--force")) {
+    console.log(`check-env: skipped (APP_ENV=${process.env.APP_ENV}); run with APP_ENV=production or --force`);
     process.exit(0);
   }
   const r = checkEnv(process.env);

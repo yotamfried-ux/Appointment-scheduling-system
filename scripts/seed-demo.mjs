@@ -5,7 +5,7 @@
 // Safety: it refuses to run unless you repeat the project ref (so it can never be pointed at the wrong project by accident), never prints keys,
 // prints the generated password ONCE, and is idempotent (a second run reuses the user and the business; --reset-password sets a new password).
 import { randomBytes } from "node:crypto";
-import { createClient } from "@supabase/supabase-js";
+const createClient = () => { throw new Error("NOT_MIGRATED: Supabase client removed; migrate script to Cloud SQL."); };
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const publishable = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
@@ -60,12 +60,12 @@ if (have?.length) {
 } else {
   if (!login || login.error) fail("the user exists but has no business and no new password was set: run again with --reset-password");
   const services = [
-    { name: "תספורת גברים", durationMinutes: 30, priceNis: 80 },
-    { name: "צבע", durationMinutes: 60, priceNis: 200 },
-    { name: "עיצוב זקן", durationMinutes: 20, priceNis: 40 },
+    { name: "×ª×¡×¤×•×¨×ª ×’×‘×¨×™×", durationMinutes: 30, priceNis: 80 },
+    { name: "×¦×‘×¢", durationMinutes: 60, priceNis: 200 },
+    { name: "×¢×™×¦×•×‘ ×–×§×Ÿ", durationMinutes: 20, priceNis: 40 },
   ];
   const day = (weekday) => ({ weekday, open: weekday <= 4, windows: weekday <= 4 ? [{ from: "09:00", to: "18:00" }] : [] });
-  const made = await user.rpc("create_business", { p_name: "מספרת הדגמה", p_kind: "barber", p_phone: "+972501234567", p_slug: "demo-barber", p_services: services, p_hours: [0, 1, 2, 3, 4, 5, 6].map(day) });
+  const made = await user.rpc("create_business", { p_name: "×ž×¡×¤×¨×ª ×”×“×’×ž×”", p_kind: "barber", p_phone: "+972501234567", p_slug: "demo-barber", p_services: services, p_hours: [0, 1, 2, 3, 4, 5, 6].map(day) });
   if (made.error) fail(`could not create the business: ${made.error.message}`);
   const biz = made.data;
   const pub = await user.rpc("publish_business", { p_business: biz.id });

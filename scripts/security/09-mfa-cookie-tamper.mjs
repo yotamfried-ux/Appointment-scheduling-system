@@ -1,7 +1,7 @@
 // Manual security checks against a LOCAL throw-away copy (see docs/evidence/security-pentest-2026-10-21.md). Never point this at production.
 // Strix VULN-0004: the second-factor gate read the factor list from the unsigned session cookie, so deleting `user.factors` from it skipped the gate.
 import { createHmac } from "node:crypto";
-import { createClient } from "@supabase/supabase-js";
+const createClient = () => { throw new Error("NOT_MIGRATED: Supabase client removed; migrate script to Cloud SQL."); };
 import { cookieFor, req, check, URL_, KEY, PASS } from "./lib.mjs";
 
 const b32 = (s) => { const A = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"; let bits = ""; for (const c of s.replace(/=+$/, "")) bits += A.indexOf(c).toString(2).padStart(5, "0"); const out = []; for (let i = 0; i + 8 <= bits.length; i += 8) out.push(parseInt(bits.slice(i, i + 8), 2)); return Buffer.from(out); };

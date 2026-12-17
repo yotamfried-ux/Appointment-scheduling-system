@@ -1,4 +1,4 @@
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { createNotMigratedClient as createClient, type SupabaseClient } from "@/lib/db-stub";
 import { expect, type APIRequestContext } from "@playwright/test";
 import * as C from "../../../lib/api/contracts";
 import { kindHours } from "../../../lib/lab/onboarding";
@@ -51,14 +51,14 @@ export const todayLocal = (offsetDays = 0, tz = "Asia/Jerusalem") =>
   new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(Date.now() + offsetDays * 86_400_000));
 
 const RUN = Math.random().toString(36).slice(2, 8); // per-process, so the per-address mail limit (8/hour) is not shared between runs
-export const customer = (n = 1, over: Record<string, unknown> = {}) => ({ fullName: `לקוח בדיקה ${n}`, phone: `+97250${String(1000000 + n).slice(-7)}`, email: `c${n}.${RUN}@example.com`, ...over });
+export const customer = (n = 1, over: Record<string, unknown> = {}) => ({ fullName: `×œ×§×•×— ×‘×“×™×§×” ${n}`, phone: `+97250${String(1000000 + n).slice(-7)}`, email: `c${n}.${RUN}@example.com`, ...over });
 
 /** Sign the owner in through the real login form (cookies are set by the app, exactly as for a person). */
 export async function loginAs(page: import("@playwright/test").Page, email: string) {
   await page.goto("/auth/login");
-  await page.getByLabel("אימייל").fill(email);
-  await page.getByLabel("סיסמה", { exact: true }).fill(PASSWORD);
-  await page.getByRole("button", { name: "כניסה", exact: true }).click();
+  await page.getByLabel("××™×ž×™×™×œ").fill(email);
+  await page.getByLabel("×¡×™×¡×ž×”", { exact: true }).fill(PASSWORD);
+  await page.getByRole("button", { name: "×›× ×™×¡×”", exact: true }).click();
   await page.waitForURL(/\/(dashboard|onboarding)/);
 }
 

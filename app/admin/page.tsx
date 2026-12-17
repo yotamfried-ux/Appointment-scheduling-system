@@ -59,8 +59,8 @@ export default async function AdminPage() {
   ]);
 
   const deploymentCommit =
-    process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ||
-    process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ||
+    process.env.APP_COMMIT_SHA?.slice(0, 7) ||
+    process.env.K_REVISION ||
     "cd648d1";
 
   return (

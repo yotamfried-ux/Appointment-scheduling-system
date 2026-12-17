@@ -1,4 +1,4 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { SupabaseClient } from "@/lib/db-stub";
 
 export interface SessionCheck {
   /** The Auth server still knows this session (not logged out, not revoked). */

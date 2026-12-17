@@ -1,4 +1,4 @@
-import { type EmailOtpType } from "@supabase/supabase-js";
+import { type EmailOtpType } from "@/lib/db-stub";
 import { redirect } from "next/navigation";
 import { type NextRequest } from "next/server";
 import { safeNext } from "@/lib/auth/safe-next";

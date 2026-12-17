@@ -5,16 +5,15 @@
 export interface CspOptions {
   nonce: string;
   isDev?: boolean;
-  /** Origin of the Supabase project, e.g. https://abc.supabase.co */
-  supabaseUrl?: string;
+  /** Optional external API origin allowed in connect-src */
+  apiOrigin?: string;
 }
 
-export function buildCsp({ nonce, isDev = false, supabaseUrl }: CspOptions): string {
+export function buildCsp({ nonce, isDev = false, apiOrigin }: CspOptions): string {
   const connect = ["'self'"];
-  if (supabaseUrl) {
-    const url = new URL(supabaseUrl);
+  if (apiOrigin) {
+    const url = new URL(apiOrigin);
     connect.push(url.origin);
-    // Realtime uses a websocket on the same host.
     connect.push(`${url.protocol === "https:" ? "wss:" : "ws:"}//${url.host}`);
   }
   if (isDev) connect.push("ws://localhost:*", "http://127.0.0.1:*");

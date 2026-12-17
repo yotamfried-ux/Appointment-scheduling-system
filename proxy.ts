@@ -55,7 +55,6 @@ export async function proxy(request: NextRequest) {
     const csp = buildCsp({
       nonce,
       isDev: false,
-      supabaseUrl: undefined, // Never connect to external DB in isolated preview
     });
 
     if (isAllowedStatic) {
@@ -80,7 +79,6 @@ export async function proxy(request: NextRequest) {
   const csp = buildCsp({
     nonce,
     isDev: process.env.NODE_ENV === "development",
-    supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL,
   });
 
   // The CSP + nonce must be on the *request* too so Next.js can stamp the nonce

@@ -59,9 +59,9 @@ export const labEnabled = () => !isProductionLike();
 
 type Ctx<P> = { params: Promise<P> };
 
-/** Where the time went, for the speed test and for browser dev tools. Not sent from production (VERCEL_ENV=production). */
+/** Where the time went, for the speed test and for browser dev tools. Not sent from production (APP_ENV=production). */
 function serverTiming(started: number): Record<string, string> {
-  if (process.env.VERCEL_ENV === "production") return {};
+  if (process.env.APP_ENV === "production") return {};
   const db = dbTiming();
   const total = Math.round(performance.now() - started);
   return { "Server-Timing": `app;dur=${total}${db ? `, db;dur=${Math.round(db.ms)};desc="${db.calls} calls"` : ""}` };

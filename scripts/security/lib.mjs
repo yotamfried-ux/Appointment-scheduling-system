@@ -1,5 +1,5 @@
 // Manual security checks against a LOCAL throw-away copy (see docs/evidence/security-pentest-2026-10-21.md). Never point this at production.
-import { createClient } from "@supabase/supabase-js";
+const createClient = () => { throw new Error("NOT_MIGRATED: Supabase client removed; migrate script to Cloud SQL."); };
 export const BASE = process.env.SEC_BASE ?? "http://127.0.0.1:3100";
 export const URL_ = process.env.NEXT_PUBLIC_SUPABASE_URL, KEY = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 export const PASS = "Scan-Account-Pass-2026-xK9";
@@ -27,4 +27,4 @@ export async function req(path, { method = "GET", cookie, headers = {}, body, ra
   return { s: r.status, h: r.headers, t, j };
 }
 export const results = [];
-export function check(name, ok, detail = "") { results.push({ name, ok }); console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? "  — " + detail : ""}`); }
+export function check(name, ok, detail = "") { results.push({ name, ok }); console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? "  â€” " + detail : ""}`); }

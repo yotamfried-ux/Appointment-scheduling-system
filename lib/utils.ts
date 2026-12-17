@@ -6,9 +6,7 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
-// True when valid, non-isolated Supabase env vars are configured.
+// True when valid, non-isolated database env vars are configured.
 export const hasEnvVars = Boolean(
-  !isPreviewWithoutDb() &&
-  process.env.NEXT_PUBLIC_SUPABASE_URL &&
-  process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
+  !isPreviewWithoutDb() && process.env.CLOUD_SQL_DATABASE_URL
 );

@@ -1,7 +1,7 @@
 import "server-only";
 // Tenancy service: runs with the USER's Supabase client (publishable key + their JWT), so RLS always applies.
 // Writes go through the RPCs (supabase/migrations/*_tenancy_core.sql); the system-db (secret key) path is never used here.
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { SupabaseClient } from "@/lib/db-stub";
 import { mapRpcError, type TenancyErrorCode } from "@/modules/tenancy/errors";
 import { slugCandidates, type CreateBusinessInput } from "@/modules/tenancy/schema";
 
