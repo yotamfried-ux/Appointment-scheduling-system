@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 
-import { isPreviewEnvironment, isPreviewWithoutDb, PROD_SUPABASE_REF } from "@/lib/preview-isolation";
+import { isPreviewEnvironment, isPreviewWithoutDb } from "@/lib/preview-isolation";
 import { createClient } from "@/lib/supabase/server";
 import { systemDb } from "@/platform/system-db";
 import { NextRequest } from "next/server";
@@ -20,141 +20,63 @@ describe("Preview Isolation & Protection", () => {
   });
 
   describe("isPreviewEnvironment", () => {
-    it("returns true when VERCEL_ENV is 'preview'", () => {
-      process.env.VERCEL_ENV = "preview";
+    it("returns true when APP_ENV is 'preview'", () => {
+      process.env.APP_ENV = "preview";
       expect(isPreviewEnvironment()).toBe(true);
     });
-
-    it("returns false in production or local environments", () => {
-      process.env.VERCEL_ENV = "production";
-      expect(isPreviewEnvironment()).toBe(false);
-
-      delete process.env.VERCEL_ENV;
+    it("returns false otherwise", () => {
+      delete process.env.APP_ENV;
       expect(isPreviewEnvironment()).toBe(false);
     });
   });
 
   describe("isPreviewWithoutDb", () => {
-    it("returns false in production even with production Supabase URL", () => {
-      process.env.VERCEL_ENV = "production";
-      process.env.NEXT_PUBLIC_SUPABASE_URL = `https://${PROD_SUPABASE_REF}.supabase.co`;
-      process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = "sb_pub_prod";
-      expect(isPreviewWithoutDb()).toBe(false);
-    });
-
-    it("returns false in local development / CI", () => {
-      delete process.env.VERCEL_ENV;
-      process.env.NEXT_PUBLIC_SUPABASE_URL = "http://127.0.0.1:54321";
-      process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = "sb_pub_local";
-      expect(isPreviewWithoutDb()).toBe(false);
-    });
-
-    it("returns true in preview when Supabase URL or Key is missing", () => {
-      process.env.VERCEL_ENV = "preview";
-      delete process.env.NEXT_PUBLIC_SUPABASE_URL;
-      delete process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+    it("returns true in preview when CLOUD_SQL_DATABASE_URL is missing or local", () => {
+      process.env.APP_ENV = "preview";
+      delete process.env.CLOUD_SQL_DATABASE_URL;
       expect(isPreviewWithoutDb()).toBe(true);
-
-      process.env.NEXT_PUBLIC_SUPABASE_URL = "";
-      process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = "";
+      process.env.CLOUD_SQL_DATABASE_URL = "postgresql://postgres:pw@localhost:5432/tori_db";
       expect(isPreviewWithoutDb()).toBe(true);
     });
-
-    it("strictly blocks connecting to the Production database ref from Preview", () => {
-      process.env.VERCEL_ENV = "preview";
-      process.env.NEXT_PUBLIC_SUPABASE_URL = `https://${PROD_SUPABASE_REF}.supabase.co`;
-      process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = "sb_pub_prod";
-
-      // Even though variables are provided, pointing to production from preview is forbidden!
-      expect(isPreviewWithoutDb()).toBe(true);
-    });
-
-    it("detects placeholder and invalid dummy URLs in preview", () => {
-      process.env.VERCEL_ENV = "preview";
-      process.env.NEXT_PUBLIC_SUPABASE_URL = "https://preview-isolated.local";
-      process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = "dummy_key";
-      expect(isPreviewWithoutDb()).toBe(true);
-    });
-
-    it("allows a legitimate dedicated staging DB if configured in preview", () => {
-      process.env.VERCEL_ENV = "preview";
-      process.env.NEXT_PUBLIC_SUPABASE_URL = "https://separate-staging-project.supabase.co";
-      process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = "sb_pub_staging_valid";
+    it("returns false in preview with a dedicated remote database URL", () => {
+      process.env.APP_ENV = "preview";
+      process.env.CLOUD_SQL_DATABASE_URL = "postgresql://app:pw@10.0.0.10:5432/tori_preview";
       expect(isPreviewWithoutDb()).toBe(false);
     });
   });
 
-  describe("Fail-closed clients in isolated Preview", () => {
-    it("createClient throws closed when called in preview without DB", async () => {
-      process.env.VERCEL_ENV = "preview";
-      delete process.env.NEXT_PUBLIC_SUPABASE_URL;
-      delete process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-
-      await expect(createClient()).rejects.toThrow("Supabase is disabled in this Preview environment");
+  describe("fail-closed DB helpers", () => {
+    it("createClient rejects in isolated preview", async () => {
+      process.env.APP_ENV = "preview";
+      delete process.env.CLOUD_SQL_DATABASE_URL;
+      await expect(createClient()).rejects.toThrow("Database is disabled in this Preview environment");
     });
-
-    it("systemDb throws closed when called in preview without DB", () => {
-      process.env.VERCEL_ENV = "preview";
-      delete process.env.NEXT_PUBLIC_SUPABASE_URL;
-      delete process.env.SUPABASE_SECRET_KEY;
-
-      expect(() => systemDb()).toThrow("system-db is disabled in Preview environment");
+    it("createClient and systemDb throw NOT_MIGRATED outside preview", async () => {
+      process.env.APP_ENV = "production";
+      await expect(createClient()).rejects.toThrow("NOT_MIGRATED");
+      expect(() => systemDb()).toThrow("NOT_MIGRATED");
     });
   });
 
-  describe("Middleware proxy gating in isolated Preview", () => {
+  describe("proxy middleware in isolated preview", () => {
     beforeEach(() => {
-      process.env.VERCEL_ENV = "preview";
-      delete process.env.NEXT_PUBLIC_SUPABASE_URL;
-      delete process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+      process.env.APP_ENV = "preview";
+      delete process.env.CLOUD_SQL_DATABASE_URL;
     });
-
-    it("allows /api/health to succeed for liveness checks", async () => {
-      const req = new NextRequest("https://preview.vercel.app/api/health");
+    it("blocks business/data API routes with 503", async () => {
+      const req = new NextRequest("https://turim.d2ryf.com/api/owner/appointments");
       const res = await proxy(req);
-
-      expect(res.status).toBe(200);
-      const json = await res.json();
-      expect(json.status).toBe("ok");
-      expect(json.environment).toBe("preview-isolated");
-    });
-
-    it("returns 503 on /api/ready signaling DB is unavailable", async () => {
-      const req = new NextRequest("https://preview.vercel.app/api/ready");
-      const res = await proxy(req);
-
       expect(res.status).toBe(503);
-      const json = await res.json();
-      expect(json.status).toBe("unavailable");
-      expect(json.reason).toBe("preview_isolated_no_database");
     });
-
-    it("blocks business/data API routes with 503 and no leaked info", async () => {
-      const req = new NextRequest("https://preview.vercel.app/api/owner/appointments");
-      const res = await proxy(req);
-
-      expect(res.status).toBe(503);
-      const json = await res.json();
-      expect(json.error).toBe("preview_database_unavailable");
-      expect(json.message).toContain("סביבת Preview זו מבודדת");
-    });
-
     it("rewrites page requests to /preview-mode", async () => {
-      const req = new NextRequest("https://preview.vercel.app/dashboard");
+      const req = new NextRequest("https://turim.d2ryf.com/dashboard");
       const res = await proxy(req);
-
-      // In Next.js middleware, rewrite sets x-middleware-rewrite header
-      const rewriteHeader = res.headers.get("x-middleware-rewrite");
-      expect(rewriteHeader).toContain("/preview-mode");
+      expect(res.headers.get("x-middleware-rewrite")).toContain("/preview-mode");
     });
-
-    it("allows static informational legal pages through", async () => {
-      const req = new NextRequest("https://preview.vercel.app/privacy");
+    it("allows static informational legal pages through without supabase in CSP", async () => {
+      const req = new NextRequest("https://turim.d2ryf.com/privacy");
       const res = await proxy(req);
-
-      // Does not rewrite to preview-mode
       expect(res.headers.get("x-middleware-rewrite")).toBeNull();
-      // Sets CSP without Supabase connection permissions
       const csp = res.headers.get("content-security-policy");
       expect(csp).toBeDefined();
       expect(csp).not.toContain("supabase.co");

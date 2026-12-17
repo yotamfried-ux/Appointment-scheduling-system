@@ -7,8 +7,8 @@ import { systemDb } from "@/platform/system-db";
 export async function databaseReady(timeoutMs = 2000): Promise<boolean> {
   // Compiled-in values: read with the literal names so the bundler inlines them exactly as it does for the pages.
   const missing = [
-    ...missingPublicConfig({ url: process.env.NEXT_PUBLIC_SUPABASE_URL, key: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }),
-    ...missingServerConfig({ bookingTokenSecret: process.env.BOOKING_TOKEN_SECRET }), // a deployment that cannot sign a booking is not ready: it answered "ready" while every booking failed
+    ...missingPublicConfig({ siteUrl: process.env.NEXT_PUBLIC_SITE_URL }),
+    ...missingServerConfig({ bookingTokenSecret: process.env.BOOKING_TOKEN_SECRET, databaseUrl: process.env.CLOUD_SQL_DATABASE_URL }), // a deployment that cannot sign a booking is not ready
   ];
   if (missing.length > 0) {
     console.error(JSON.stringify({ event: "public_config_missing", variables: missing }));

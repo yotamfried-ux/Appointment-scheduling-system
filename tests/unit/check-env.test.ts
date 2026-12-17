@@ -3,9 +3,7 @@ import { checkEnv } from "../../scripts/check-env.mjs";
 
 type R = { ok: boolean; errors: { name: string; why: string }[]; warnings: { name: string; why: string }[] };
 const good = {
-  NEXT_PUBLIC_SUPABASE_URL: "https://abcdefgh.supabase.co",
-  NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_realkeyvalue",
-  SUPABASE_SECRET_KEY: "sb_secret_anotherrealvalue",
+  CLOUD_SQL_DATABASE_URL: "postgresql://user:pass@10.0.0.5:5432/tori_db",
   BOOKING_TOKEN_SECRET: "k9Jd83hF0aQw2LmZx7Ct5VbN1sRyU4eT",
   CRON_SECRET: "Xr8Tq2LpW5nB7cHv",
   RESEND_API_KEY: "re_9fKx2LmPq",
@@ -34,7 +32,7 @@ describe("production environment gate (OPS-08)", () => {
     expect(r.warnings.map((w) => w.name)).toContain("BILLING_PROVIDER");
   });
   it("every required variable, when missing, is an error naming that variable", () => {
-    for (const n of ["NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "SUPABASE_SECRET_KEY", "BOOKING_TOKEN_SECRET", "CRON_SECRET", "RESEND_API_KEY", "EMAIL_FROM", "RESEND_WEBHOOK_SECRET", "NOTIFICATIONS_PEPPER", "APP_URL", "NEXT_PUBLIC_SITE_URL"]) {
+    for (const n of ["CLOUD_SQL_DATABASE_URL", "BOOKING_TOKEN_SECRET", "CRON_SECRET", "RESEND_API_KEY", "EMAIL_FROM", "RESEND_WEBHOOK_SECRET", "NOTIFICATIONS_PEPPER", "APP_URL", "NEXT_PUBLIC_SITE_URL"]) {
       expect(names(run({ [n]: undefined })), n).toContain(n);
       expect(names(run({ [n]: "  " })), `${n} blank`).toContain(n);
     }
@@ -47,12 +45,9 @@ describe("production environment gate (OPS-08)", () => {
   });
   it("local or insecure URLs are refused", () => {
     for (const bad of ["http://127.0.0.1:54321", "http://localhost:3000", "https://localhost", "http://tori-app.co.il"]) {
-      expect(names(run({ NEXT_PUBLIC_SUPABASE_URL: bad })), bad).toContain("NEXT_PUBLIC_SUPABASE_URL");
       expect(names(run({ APP_URL: bad })), bad).toContain("APP_URL");
     }
-  });
-  it("the secret key may not be the publishable key", () => {
-    expect(names(run({ SUPABASE_SECRET_KEY: good.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }))).toContain("SUPABASE_SECRET_KEY");
+    expect(names(run({ CLOUD_SQL_DATABASE_URL: "postgresql://postgres:pw@localhost:5432/tori_db" }))).toContain("CLOUD_SQL_DATABASE_URL");
   });
   it("fake providers, test switches and a disabled terms gate are refused", () => {
     expect(names(run({ EMAIL_PROVIDER: "fake" }))).toContain("EMAIL_PROVIDER");

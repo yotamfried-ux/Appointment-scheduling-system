@@ -1,6 +1,6 @@
 // Manual security checks against a LOCAL throw-away copy (see docs/evidence/security-pentest-2026-10-21.md). Never point this at production.
 import { login, req, check, URL_, KEY, BASE } from "./lib.mjs";
-import { createClient } from "@supabase/supabase-js";
+const createClient = () => { throw new Error("NOT_MIGRATED: Supabase client removed; migrate script to Cloud SQL."); };
 const A = await login("owner-a"), B = await login("owner-b");
 const anon = createClient(URL_, KEY, { auth: { persistSession: false } });
 const { data: bizB } = await B.db.from("businesses").select("id,slug,name");

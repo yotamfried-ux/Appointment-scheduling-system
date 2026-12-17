@@ -37,9 +37,9 @@ describe("buildCsp (docs/05 §5.5)", () => {
     expect(directive(csp, "style-src-attr")).toEqual(["'unsafe-inline'"]);
   });
 
-  it("allows only the configured Supabase origin (http + websocket) for connections", () => {
-    const connect = directive(buildCsp({ nonce, supabaseUrl: "https://proj.supabase.co" }), "connect-src")!;
-    expect(connect).toEqual(["'self'", "https://proj.supabase.co", "wss://proj.supabase.co"]);
+  it("allows only the configured API origin (http + websocket) for connections", () => {
+    const connect = directive(buildCsp({ nonce, apiOrigin: "https://api.example.com" }), "connect-src")!;
+    expect(connect).toEqual(["'self'", "https://api.example.com", "wss://api.example.com"]);
     expect(connect.join(" ")).not.toContain("*");
   });
 

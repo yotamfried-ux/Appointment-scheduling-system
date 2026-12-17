@@ -1,6 +1,6 @@
 import "server-only";
 import { headers } from "next/headers";
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { SupabaseClient } from "@/lib/db-stub";
 import { ACCEPTED_DOCS, LEGAL, type AcceptedDoc } from "@/lib/legal/config";
 import { isProductionLike } from "@/lib/env";
 

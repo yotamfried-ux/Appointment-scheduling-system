@@ -5,26 +5,26 @@ import { readJson } from "@/lib/api/http";
 afterEach(() => vi.unstubAllEnvs());
 
 describe("production-like lockdown", () => {
-  it("is on for a Vercel production deploy", () => {
-    vi.stubEnv("VERCEL_ENV", "production");
+  it("is on for a production APP_ENV deploy", () => {
+    vi.stubEnv("APP_ENV", "production");
     expect(isProductionLike()).toBe(true);
   });
-  it("is on for any NODE_ENV=production process even without VERCEL_ENV (self-hosted next start)", () => {
-    vi.stubEnv("VERCEL_ENV", "");
+  it("is on for any NODE_ENV=production process even without APP_ENV (self-hosted next start)", () => {
+    vi.stubEnv("APP_ENV", "");
     vi.stubEnv("NODE_ENV", "production");
     vi.stubEnv("ALLOW_NON_PRODUCTION_DEFAULTS", "");
     expect(isProductionLike()).toBe(true);
   });
-  it("the E2E server opts out explicitly, but a Vercel production deploy cannot", () => {
+  it("the E2E server opts out explicitly, but an APP_ENV=production deploy cannot", () => {
     vi.stubEnv("NODE_ENV", "production");
     vi.stubEnv("ALLOW_NON_PRODUCTION_DEFAULTS", "1");
-    vi.stubEnv("VERCEL_ENV", "");
+    vi.stubEnv("APP_ENV", "");
     expect(isProductionLike()).toBe(false);
-    vi.stubEnv("VERCEL_ENV", "production");
+    vi.stubEnv("APP_ENV", "production");
     expect(isProductionLike()).toBe(true);
   });
   it("is off in dev and test", () => {
-    vi.stubEnv("VERCEL_ENV", "");
+    vi.stubEnv("APP_ENV", "");
     vi.stubEnv("NODE_ENV", "test");
     expect(isProductionLike()).toBe(false);
   });

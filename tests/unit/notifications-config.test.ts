@@ -9,20 +9,20 @@ afterEach(reset);
 describe("e-mail provider selection fails closed", () => {
   it("outside production the default is the fake provider", async () => {
     const { emailProvider } = await import("@/modules/notifications/config");
-    vi.stubEnv("VERCEL_ENV", "preview");
+    vi.stubEnv("APP_ENV", "preview");
     vi.stubEnv("EMAIL_PROVIDER", "");
     delete process.env.EMAIL_PROVIDER;
     expect(emailProvider().name).toBe("fake");
   });
   it("production never uses the fake provider, even when asked", async () => {
     const { emailProvider } = await import("@/modules/notifications/config");
-    vi.stubEnv("VERCEL_ENV", "production");
+    vi.stubEnv("APP_ENV", "production");
     vi.stubEnv("EMAIL_PROVIDER", "fake");
     expect(() => emailProvider()).toThrow(/not allowed in production/);
   });
   it("production without a key or sender refuses to start sending", async () => {
     const { emailProvider } = await import("@/modules/notifications/config");
-    vi.stubEnv("VERCEL_ENV", "production");
+    vi.stubEnv("APP_ENV", "production");
     delete process.env.EMAIL_PROVIDER;
     delete process.env.RESEND_API_KEY;
     expect(() => emailProvider()).toThrow(/RESEND_API_KEY/);
@@ -38,11 +38,11 @@ describe("e-mail provider selection fails closed", () => {
   });
   it("address hashes are keyed, case-insensitive and stable; production needs a pepper", async () => {
     const { addressHash } = await import("@/modules/notifications/config");
-    vi.stubEnv("VERCEL_ENV", "preview");
+    vi.stubEnv("APP_ENV", "preview");
     expect(addressHash(" A@B.co ")).toBe(addressHash("a@b.co"));
     expect(addressHash("a@b.co")).not.toBe(addressHash("a@b.com"));
     expect(addressHash("a@b.co")).toMatch(/^[0-9a-f]{64}$/);
-    vi.stubEnv("VERCEL_ENV", "production");
+    vi.stubEnv("APP_ENV", "production");
     delete process.env.NOTIFICATIONS_PEPPER;
     expect(() => addressHash("a@b.co")).toThrow(/PEPPER/);
   });
@@ -131,17 +131,11 @@ describe("monitoring authorization", () => {
 
 describe("appUrl (every e-mail link)", () => {
   afterEach(() => vi.unstubAllEnvs());
-  it("configured address wins, then the Vercel deployment's own address, never localhost on Vercel", async () => {
+  it("configured address wins, falling back to local dev address", async () => {
     const { appUrl } = await import("@/modules/notifications/config");
     vi.stubEnv("APP_URL", "");
     vi.stubEnv("NEXT_PUBLIC_SITE_URL", "");
-    vi.stubEnv("VERCEL_BRANCH_URL", "");
-    vi.stubEnv("VERCEL_URL", "");
     expect(appUrl()).toBe("http://127.0.0.1:3100");
-    vi.stubEnv("VERCEL_URL", "x-abc.vercel.app");
-    expect(appUrl()).toBe("https://x-abc.vercel.app");
-    vi.stubEnv("VERCEL_BRANCH_URL", "x-git-branch.vercel.app");
-    expect(appUrl()).toBe("https://x-git-branch.vercel.app");
     vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://tori-app.co.il/");
     expect(appUrl()).toBe("https://tori-app.co.il");
     vi.stubEnv("APP_URL", "https://app.example.co.il");

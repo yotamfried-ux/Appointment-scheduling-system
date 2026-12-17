@@ -1,6 +1,6 @@
 import "server-only";
 // Team settings repository: runs with the USER's client, so RLS (members read) and the audited admin RPCs are the authority. No secret-key client here.
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { SupabaseClient } from "@/lib/db-stub";
 import { mapTeamError, type TeamErrorCode, type TeamPersonRow } from "@/modules/team/schema";
 import type { RuleRow } from "@/modules/availability/schema";
 import type { TeamException, TeamRule } from "@/modules/availability/team";
@@ -24,7 +24,7 @@ export async function loadStaffRules(supabase: SupabaseClient, businessId: strin
   return out;
 }
 
-/** serviceId → the people it is restricted to (a service without an entry is open to everybody). */
+/** serviceId â†’ the people it is restricted to (a service without an entry is open to everybody). */
 export async function loadServiceStaff(supabase: SupabaseClient, businessId: string): Promise<Map<string, string[]>> {
   const { data } = await supabase.from("service_staff").select("service_id, resource_id").eq("business_id", businessId);
   const out = new Map<string, string[]>();
