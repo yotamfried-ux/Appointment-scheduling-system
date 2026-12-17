@@ -7,14 +7,21 @@ export interface CspOptions {
   isDev?: boolean;
   /** Optional external API origin allowed in connect-src */
   apiOrigin?: string;
+  /** Additional exact origins allowed in connect-src (e.g., Identity Platform endpoints) */
+  extraConnectOrigins?: string[];
 }
 
-export function buildCsp({ nonce, isDev = false, apiOrigin }: CspOptions): string {
+export function buildCsp({ nonce, isDev = false, apiOrigin, extraConnectOrigins }: CspOptions): string {
   const connect = ["'self'"];
   if (apiOrigin) {
     const url = new URL(apiOrigin);
     connect.push(url.origin);
     connect.push(`${url.protocol === "https:" ? "wss:" : "ws:"}//${url.host}`);
+  }
+  if (extraConnectOrigins) {
+    for (const origin of extraConnectOrigins) {
+      connect.push(new URL(origin).origin);
+    }
   }
   if (isDev) connect.push("ws://localhost:*", "http://127.0.0.1:*");
 

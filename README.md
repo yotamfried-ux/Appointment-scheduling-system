@@ -22,3 +22,10 @@ npm run dev
 ```
 בדיקות: `npm run check` (lint+types+unit) · `npm run build && npm run test:e2e` · `npm run db:test` · `npm run db:lint`.
 כלים וסקילים: [docs/06-tooling-register.md](docs/06-tooling-register.md) · חוקי עבודה: [CLAUDE.md](CLAUDE.md).
+
+## Authentication (Firebase / Identity Platform Multi-Tenant + TOTP)
+Tori uses Google Cloud Identity Platform with multi-tenancy enabled and TOTP-only 2FA (no SMS MFA):
+- **Server (`firebase-admin`):** Authenticates via Application Default Credentials (no key file) and verifies all ID tokens and session cookies exclusively through `getAuth().tenantManager().authForTenant(process.env.FIREBASE_TENANT_ID_TORI)` with an explicit `decoded.firebase.tenant === FIREBASE_TENANT_ID_TORI` assertion.
+- **Client (`firebase/auth`):** Sets `auth.tenantId = process.env.NEXT_PUBLIC_FIREBASE_TENANT_ID_TORI` and exchanges ID tokens for HttpOnly `tori_session` cookies via `POST /api/auth/session`.
+- **Database RLS:** User-facing queries execute on the `tori_app` pool inside a single transaction (`BEGIN` -> `set_config('app.current_user_id', ...)` + `set_config('app.current_jwt', ...)` -> query/RPC -> `COMMIT`). Admin, cron, webhook, and identity-sync paths use the separate `tori_service` pool (`SERVICE_DATABASE_URL`).
+- **Required env vars:** `FIREBASE_PROJECT_ID`, `FIREBASE_TENANT_ID_TORI`, `NEXT_PUBLIC_FIREBASE_TENANT_ID_TORI`, `NEXT_PUBLIC_FIREBASE_API_KEY`, `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN`, `CLOUD_SQL_DATABASE_URL` (or `DATABASE_URL`), and `SERVICE_DATABASE_URL`. See [.env.example](.env.example).

@@ -9,11 +9,22 @@ export default async function SecurityPage() {
   const t = await getTranslations("auth.mfa");
   const { supabase, claims } = await requireUser();
   const { data } = await supabase.auth.mfa.listFactors();
-  const enrolled = (data?.totp ?? []).some((f) => f.status === "verified");
+  const factors = (data?.totp ?? []).map((f) => ({
+    id: f.id,
+    friendlyName: (f as { friendly_name?: string }).friendly_name ?? "Authenticator app",
+    createdAt: (f as { created_at?: string }).created_at,
+  }));
+  const email = String(claims.email ?? "");
+  const emailVerified = Boolean(claims.email_verified);
+
   return (
-    <SettingsPage email={String(claims.email ?? "")} title={t("settingsTitle")}>
+    <SettingsPage email={email} title={t("settingsTitle")}>
       <section className="rounded-lg border bg-card p-5 sm:p-6">
-        <MfaEnroll enrolled={enrolled} />
+        <MfaEnroll
+          initialFactors={factors}
+          email={email}
+          emailVerified={emailVerified}
+        />
       </section>
     </SettingsPage>
   );

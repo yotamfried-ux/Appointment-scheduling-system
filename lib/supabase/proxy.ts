@@ -1,11 +1,16 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { hasEnvVars } from "../utils";
 import { isPreviewWithoutDb } from "@/lib/preview-isolation";
+import {
+  SESSION_COOKIE_NAME,
+  verifySessionCookieTokenOnly,
+} from "@/lib/auth/firebase-session";
 
-// Routes reachable without a session. Everything else requires one.
+// Routes reachable without a session. Everything else under PROTECTED_PREFIXES requires one.
 const PUBLIC_PREFIXES = [
   "/auth",
   "/login",
+  "/api/auth",
   "/api/health",
   "/api/ready",
   "/book",
@@ -24,7 +29,16 @@ const PUBLIC_PREFIXES = [
   "/preview-mode",
 ];
 
-const PROTECTED_PREFIXES = ["/dashboard", "/customers", "/reports", "/settings", "/onboarding", "/billing", "/api"];
+const PROTECTED_PREFIXES = [
+  "/dashboard",
+  "/customers",
+  "/reports",
+  "/settings",
+  "/onboarding",
+  "/billing",
+  "/admin",
+  "/api",
+];
 
 function isPublicPath(pathname: string) {
   return pathname === "/" || PUBLIC_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
@@ -41,17 +55,27 @@ export async function updateSession(request: NextRequest) {
     return response;
   }
 
-  // Auth session verification is pending migration from Supabase Auth to Cloud SQL sessions (NOT_MIGRATED).
   if (needsSession(request.nextUrl.pathname)) {
-    if (request.nextUrl.pathname.startsWith("/api/")) {
-      return NextResponse.json(
-        { error: { code: "NOT_MIGRATED", message: "Auth session validation requires Cloud SQL migration.", requestId: `req_${crypto.randomUUID().slice(0, 8)}` } },
-        { status: 503, headers: { "Cache-Control": "no-store" } },
-      );
+    const rawCookie = request.cookies.get(SESSION_COOKIE_NAME)?.value;
+    const decoded = await verifySessionCookieTokenOnly(rawCookie);
+
+    if (!decoded) {
+      if (request.nextUrl.pathname.startsWith("/api/")) {
+        return NextResponse.json(
+          {
+            error: {
+              code: "UNAUTHORIZED",
+              message: "Authentication required.",
+              requestId: `req_${crypto.randomUUID().slice(0, 8)}`,
+            },
+          },
+          { status: 401, headers: { "Cache-Control": "no-store" } },
+        );
+      }
+      const url = request.nextUrl.clone();
+      url.pathname = "/auth/login";
+      return NextResponse.redirect(url);
     }
-    const url = request.nextUrl.clone();
-    url.pathname = "/auth/login";
-    return NextResponse.redirect(url);
   }
 
   return response;

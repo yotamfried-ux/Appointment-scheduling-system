@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import "server-only";
-import { Pool, type QueryResult } from "pg";
+import { Pool, type PoolClient, type QueryResult } from "pg";
 import {
   notMigratedError,
   type DbError,
@@ -8,6 +8,16 @@ import {
   type DbResult,
   type SupabaseClient,
 } from "@/lib/db-stub";
+
+export interface PgSessionContext {
+  userId: string;
+  jwt: Record<string, unknown>;
+}
+
+export type PgTxRunner = <T>(
+  work: (client: Pick<PoolClient, "query">) => Promise<T>,
+  signal?: AbortSignal,
+) => Promise<T>;
 
 const IDENT_RE = /^[a-zA-Z_][a-zA-Z0-9_]*$/;
 
@@ -52,14 +62,19 @@ export function getDatabaseUrl(): string | undefined {
   return url && url.length > 0 ? url : undefined;
 }
 
-const pools = new Map<string, Pool>();
+export function getServiceDatabaseUrl(): string | undefined {
+  const url =
+    process.env.SERVICE_DATABASE_URL?.trim() ||
+    process.env.CLOUD_SQL_SERVICE_DATABASE_URL?.trim() ||
+    process.env.TORI_SERVICE_DATABASE_URL?.trim();
+  return url && url.length > 0 ? url : getDatabaseUrl();
+}
 
-export function getPgPool(): Pool {
-  const connectionString = getDatabaseUrl();
-  if (!connectionString) {
-    throw new Error("system-db is not configured");
-  }
-  let pool = pools.get(connectionString);
+const pools = new Map<string, Pool>();
+const servicePools = new Map<string, Pool>();
+
+function getOrCreatePool(cache: Map<string, Pool>, connectionString: string): Pool {
+  let pool = cache.get(connectionString);
   if (!pool) {
     pool = new Pool({
       connectionString,
@@ -67,46 +82,110 @@ export function getPgPool(): Pool {
       idleTimeoutMillis: 30_000,
       connectionTimeoutMillis: 5_000,
     });
-    pools.set(connectionString, pool);
+    cache.set(connectionString, pool);
   }
   return pool;
+}
+
+export function getPgPool(): Pool {
+  const connectionString = getDatabaseUrl();
+  if (!connectionString) {
+    throw new Error("system-db is not configured");
+  }
+  return getOrCreatePool(pools, connectionString);
+}
+
+/**
+ * Dedicated connection pool for the `tori_service` role.
+ * Used ONLY by explicit server/admin/cron/webhook/identity-sync paths,
+ * never by user-facing requests.
+ */
+export function getServicePgPool(): Pool {
+  const connectionString = getServiceDatabaseUrl();
+  if (!connectionString) {
+    throw new Error("system-db is not configured");
+  }
+  return getOrCreatePool(servicePools, connectionString);
+}
+
+function makeAbortError(): Error {
+  return Object.assign(new Error("database unavailable"), {
+    name: "DbUnavailableError",
+    code: "DB_UNAVAILABLE",
+  });
+}
+
+function raceAbort<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> {
+  if (!signal) return promise;
+  if (signal.aborted) return Promise.reject(makeAbortError());
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => reject(makeAbortError());
+    signal.addEventListener("abort", onAbort, { once: true });
+    promise.then(
+      (v) => {
+        signal.removeEventListener("abort", onAbort);
+        resolve(v);
+      },
+      (err) => {
+        signal.removeEventListener("abort", onAbort);
+        reject(err);
+      },
+    );
+  });
+}
+
+/**
+ * Executes `work` inside a single PostgreSQL transaction on a single pooled client:
+ *   BEGIN -> set_config('app.current_user_id', $1, true), set_config('app.current_jwt', $2, true)
+ *         -> work(client) -> COMMIT
+ * Rolls back and releases the client on any error so the pool never leaks connections or GUC state.
+ * Unauthenticated calls explicitly set both GUCs to empty strings.
+ */
+export async function runInPgTransaction<T>(
+  pool: Pick<Pool, "connect">,
+  session: PgSessionContext | null | undefined,
+  work: (client: Pick<PoolClient, "query">) => Promise<T>,
+  signal?: AbortSignal,
+): Promise<T> {
+  if (signal?.aborted) {
+    throw makeAbortError();
+  }
+  const client = await raceAbort(pool.connect(), signal);
+  try {
+    await raceAbort(client.query("BEGIN"), signal);
+    const userId = session?.userId ?? "";
+    const jwtJson = session?.jwt ? JSON.stringify(session.jwt) : "";
+    await raceAbort(
+      client.query(
+        "SELECT set_config('app.current_user_id', $1, true), set_config('app.current_jwt', $2, true)",
+        [userId, jwtJson],
+      ),
+      signal,
+    );
+    const result = await raceAbort(work(client), signal);
+    await raceAbort(client.query("COMMIT"), signal);
+    return result;
+  } catch (err) {
+    try {
+      await client.query("ROLLBACK");
+    } catch {
+      /* ignore rollback failure on broken socket */
+    }
+    throw err;
+  } finally {
+    client.release();
+  }
 }
 
 export async function pgQuery<T extends Record<string, any> = Record<string, any>>(
   text: string,
   values?: unknown[],
   signal?: AbortSignal,
+  session?: PgSessionContext | null,
+  poolOverride?: Pick<Pool, "connect">,
 ): Promise<QueryResult<T>> {
-  const pool = getPgPool();
-  if (!signal) {
-    return pool.query<T>(text, values);
-  }
-  if (signal.aborted) {
-    throw Object.assign(new Error("database unavailable"), {
-      name: "DbUnavailableError",
-      code: "DB_UNAVAILABLE",
-    });
-  }
-  return new Promise<QueryResult<T>>((resolve, reject) => {
-    const onAbort = () =>
-      reject(
-        Object.assign(new Error("database unavailable"), {
-          name: "DbUnavailableError",
-          code: "DB_UNAVAILABLE",
-        }),
-      );
-    signal.addEventListener("abort", onAbort, { once: true });
-    pool
-      .query<T>(text, values)
-      .then((res) => {
-        signal.removeEventListener("abort", onAbort);
-        resolve(res);
-      })
-      .catch((err) => {
-        signal.removeEventListener("abort", onAbort);
-        reject(err);
-      });
-  });
+  const pool = poolOverride ?? getPgPool();
+  return runInPgTransaction(pool, session, (client) => client.query<T>(text, values), signal);
 }
 
 export async function pingDatabase(timeoutMs = 2000): Promise<boolean> {
@@ -188,6 +267,7 @@ function parseOrExpression(expr: string, addParam: (v: unknown) => string): stri
 class PgTableQueryBuilder<T = any[]> implements DbQueryBuilder<T> {
   private readonly schemaName: string;
   private readonly relationName: string;
+  private readonly runTx: PgTxRunner;
   private action: "select" | "insert" | "update" | "upsert" | "delete" = "select";
   private selectCols = "*";
   private wantReturning = false;
@@ -202,9 +282,10 @@ class PgTableQueryBuilder<T = any[]> implements DbQueryBuilder<T> {
   private signal?: AbortSignal;
   private mode: "many" | "single" | "maybeSingle" | "csv" = "many";
 
-  constructor(schemaName: string, relationName: string) {
+  constructor(schemaName: string, relationName: string, runTx: PgTxRunner) {
     this.schemaName = schemaName;
     this.relationName = relationName;
+    this.runTx = runTx;
   }
 
   private get qualifiedTable(): string {
@@ -445,21 +526,26 @@ class PgTableQueryBuilder<T = any[]> implements DbQueryBuilder<T> {
       let totalCount: number | null = null;
 
       if (this.action === "select") {
+        let countSql: string | null = null;
         if (this.wantCount) {
-          const countRes = await pgQuery<{ c: string }>(
-            `SELECT COUNT(*)::text AS c FROM ${this.qualifiedTable}${whereSql}`,
-            params,
-            this.signal,
-          );
-          totalCount = Number(countRes.rows[0]?.c ?? 0);
-          if (this.headOnly) {
-            return { data: null, error: null, count: totalCount, status: 200, statusText: "OK" };
-          }
+          countSql = `SELECT COUNT(*)::text AS c FROM ${this.qualifiedTable}${whereSql}`;
         }
         sql = `SELECT ${this.selectCols} FROM ${this.qualifiedTable}${whereSql}`;
         if (this.orders.length > 0) sql += ` ORDER BY ${this.orders.join(", ")}`;
         if (this.limitVal !== undefined) sql += ` LIMIT ${Math.floor(this.limitVal)}`;
         if (this.offsetVal !== undefined) sql += ` OFFSET ${Math.floor(this.offsetVal)}`;
+
+        return await this.runTx(async (client) => {
+          if (countSql) {
+            const countRes = await client.query<{ c: string }>(countSql, params);
+            totalCount = Number(countRes.rows[0]?.c ?? 0);
+            if (this.headOnly) {
+              return { data: null, error: null, count: totalCount, status: 200, statusText: "OK" };
+            }
+          }
+          const res = await client.query(sql, params);
+          return this.formatResult(res.rows, totalCount);
+        }, this.signal);
       } else if (this.action === "insert" || this.action === "upsert") {
         const rows = Array.isArray(this.payload) ? this.payload : this.payload ? [this.payload] : [];
         if (rows.length === 0) {
@@ -520,7 +606,7 @@ class PgTableQueryBuilder<T = any[]> implements DbQueryBuilder<T> {
         }
       }
 
-      const res = await pgQuery(sql, params, this.signal);
+      const res = await this.runTx((client) => client.query(sql, params), this.signal);
       return this.formatResult(res.rows, totalCount);
     } catch (err) {
       return { data: null, error: toDbError(err), status: 500 };
@@ -559,13 +645,15 @@ class PgRpcQueryBuilder<T = any> implements DbQueryBuilder<T> {
   private readonly schemaName: string;
   private readonly fnName: string;
   private readonly args: Record<string, unknown>;
+  private readonly runTx: PgTxRunner;
   private signal?: AbortSignal;
   private mode: "default" | "single" | "maybeSingle" = "default";
 
-  constructor(schemaName: string, fnName: string, args: Record<string, unknown> = {}) {
+  constructor(schemaName: string, fnName: string, args: Record<string, unknown> = {}, runTx: PgTxRunner) {
     this.schemaName = schemaName;
     this.fnName = fnName;
     this.args = args;
+    this.runTx = runTx;
   }
 
   select(): DbQueryBuilder<any[]> { return this as any; }
@@ -631,7 +719,7 @@ class PgRpcQueryBuilder<T = any> implements DbQueryBuilder<T> {
         return `${quoteIdent(k)} => $${values.length}`;
       });
       const sql = `SELECT * FROM ${quoteIdent(this.schemaName)}.${quoteIdent(this.fnName)}(${namedArgs.join(", ")})`;
-      const res = await pgQuery(sql, values, this.signal);
+      const res = await this.runTx((client) => client.query(sql, values), this.signal);
       const rows = res.rows;
       if (this.mode === "single") {
         if (rows.length === 0) {
@@ -660,56 +748,64 @@ function unwrapScalar(row: Record<string, any>, fnName: string): any {
   return row;
 }
 
-function authNotMigrated(method: string): never {
-  throw notMigratedError(`auth.${method} (AUTH_DECISION: Supabase Auth provider pending)`);
-}
-
 function storageNotMigrated(method: string): never {
   throw notMigratedError(`storage.${method} (STORAGE_DECISION: storage provider pending)`);
 }
 
-export function createPgClient(schema = "public"): SupabaseClient {
-  // Validate configuration eagerly so misconfigured callers fail closed immediately.
-  getPgPool();
+export interface CreatePgClientOptions {
+  session?: PgSessionContext | null;
+  auth?: SupabaseClient["auth"];
+  pool?: Pool;
+}
 
-  const authStub: SupabaseClient["auth"] = {
-    getUser: async () => authNotMigrated("getUser"),
-    getClaims: async () => authNotMigrated("getClaims"),
-    getSession: async () => authNotMigrated("getSession"),
-    signInWithPassword: async () => authNotMigrated("signInWithPassword"),
-    signInWithOtp: async () => authNotMigrated("signInWithOtp"),
-    signUp: async () => authNotMigrated("signUp"),
-    signOut: async () => authNotMigrated("signOut"),
-    verifyOtp: async () => authNotMigrated("verifyOtp"),
-    resetPasswordForEmail: async () => authNotMigrated("resetPasswordForEmail"),
-    updateUser: async () => authNotMigrated("updateUser"),
-    exchangeCodeForSession: async () => authNotMigrated("exchangeCodeForSession"),
-    refreshSession: async () => authNotMigrated("refreshSession"),
-    resend: async () => authNotMigrated("resend"),
+function defaultUnauthenticatedAuth(): SupabaseClient["auth"] {
+  const err = (msg: string) => ({ data: null, error: { message: msg, code: "not_authenticated" } });
+  return {
+    getUser: async () => ({ data: { user: null }, error: null }),
+    getClaims: async () => ({ data: { claims: null }, error: null }),
+    getSession: async () => ({ data: { session: null }, error: null }),
+    signInWithPassword: async () => err("Use Firebase client SDK for sign-in"),
+    signInWithOtp: async () => err("OTP sign-in is not enabled"),
+    signUp: async () => err("Use Firebase client SDK for sign-up"),
+    signOut: async () => ({ error: null }),
+    verifyOtp: async () => err("Use Firebase action links for email verification"),
+    resetPasswordForEmail: async () => err("Use Firebase client SDK for password reset"),
+    updateUser: async () => err("Not authenticated"),
+    exchangeCodeForSession: async () => err("Use /api/auth/session"),
+    refreshSession: async () => ({ data: { session: null }, error: { message: "Not authenticated" } }),
+    resend: async () => err("Use Firebase client SDK to resend verification"),
     mfa: {
-      listFactors: async () => authNotMigrated("mfa.listFactors"),
-      enroll: async () => authNotMigrated("mfa.enroll"),
-      challenge: async () => authNotMigrated("mfa.challenge"),
-      verify: async () => authNotMigrated("mfa.verify"),
-      challengeAndVerify: async () => authNotMigrated("mfa.challengeAndVerify"),
-      unenroll: async () => authNotMigrated("mfa.unenroll"),
-      getAuthenticatorAssuranceLevel: async () => authNotMigrated("mfa.getAuthenticatorAssuranceLevel"),
+      listFactors: async () => ({ data: { all: [], totp: [], phone: [] }, error: null }),
+      enroll: async () => err("Use Firebase client SDK for TOTP enrollment"),
+      challenge: async () => err("Use Firebase client SDK for TOTP challenge"),
+      verify: async () => err("Use Firebase client SDK for TOTP verification"),
+      challengeAndVerify: async () => err("Use Firebase client SDK for TOTP challenge/verify"),
+      unenroll: async () => err("Not authenticated"),
+      getAuthenticatorAssuranceLevel: async () => ({ data: { currentLevel: null, nextLevel: null }, error: null }),
     },
     admin: {
-      createUser: async () => authNotMigrated("admin.createUser"),
-      deleteUser: async () => authNotMigrated("admin.deleteUser"),
-      getUserById: async () => authNotMigrated("admin.getUserById"),
-      listUsers: async () => authNotMigrated("admin.listUsers"),
-      updateUserById: async () => authNotMigrated("admin.updateUserById"),
-      generateLink: async () => authNotMigrated("admin.generateLink"),
+      createUser: async () => err("Admin auth requires service client"),
+      deleteUser: async () => err("Admin auth requires service client"),
+      getUserById: async () => err("Admin auth requires service client"),
+      listUsers: async () => ({ data: { users: [] }, error: { message: "Admin auth requires service client", code: "not_authenticated" } }),
+      updateUserById: async () => err("Admin auth requires service client"),
+      generateLink: async () => err("Admin auth requires service client"),
     },
   };
+}
+
+export function createPgClient(schema = "public", options?: CreatePgClientOptions): SupabaseClient {
+  // Validate configuration eagerly so misconfigured callers fail closed immediately.
+  const pool = options?.pool ?? getPgPool();
+  const session = options?.session ?? null;
+  const runTx: PgTxRunner = (work, signal) => runInPgTransaction(pool, session, work, signal);
+  const auth = options?.auth ?? defaultUnauthenticatedAuth();
 
   return {
-    from: (relation: string) => new PgTableQueryBuilder(schema, relation),
-    schema: (nextSchema: string) => createPgClient(nextSchema),
-    rpc: (fn: string, params?: Record<string, any>) => new PgRpcQueryBuilder(schema, fn, params ?? {}),
-    auth: authStub,
+    from: (relation: string) => new PgTableQueryBuilder(schema, relation, runTx),
+    schema: (nextSchema: string) => createPgClient(nextSchema, { session, auth, pool }),
+    rpc: (fn: string, params?: Record<string, any>) => new PgRpcQueryBuilder(schema, fn, params ?? {}, runTx),
+    auth,
     storage: {
       from: (bucket: string) =>
         new Proxy({} as Record<string, (...args: any[]) => Promise<DbResult<any>>>, {
@@ -719,4 +815,20 @@ export function createPgClient(schema = "public"): SupabaseClient {
         }),
     },
   };
+}
+
+/**
+ * Creates a database client backed by the dedicated `tori_service` connection pool.
+ * Must ONLY be used by server-side admin, cron, webhook, and public-RPC system paths.
+ */
+export function createServicePgClient(
+  schema = "public",
+  options?: { auth?: SupabaseClient["auth"] },
+): SupabaseClient {
+  const pool = getServicePgPool();
+  return createPgClient(schema, {
+    pool,
+    session: null,
+    auth: options?.auth,
+  });
 }

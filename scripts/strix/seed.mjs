@@ -1,31 +1,88 @@
 #!/usr/bin/env node
-// Seeds the LOCAL stack for a security scan: two separate businesses with their own owners (needed for cross-tenant tests), each published, plus a few bookings.
-// Writes strix-credentials.txt (local test accounts only; the stack and the data are thrown away after the run). Needs the env from scripts/local-env.sh.
+// Seeds the LOCAL/staging test stack for a security scan: two separate businesses with their own owners
+// in Firebase Identity Platform (Tori tenant) + Cloud SQL (`tori_db`).
 import { writeFileSync } from "node:fs";
-const createClient = () => { throw new Error("NOT_MIGRATED: Supabase client removed; migrate script to Cloud SQL."); };
+import { applicationDefault, getApps, initializeApp } from "firebase-admin/app";
+import { getAuth } from "firebase-admin/auth";
+import { Pool } from "pg";
 
-const URL_ = process.env.NEXT_PUBLIC_SUPABASE_URL, KEY = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, SECRET = process.env.SUPABASE_SECRET_KEY;
-if (!URL_ || !KEY || !SECRET) throw new Error("run `source scripts/local-env.sh` first");
-const PASSWORD = "Scan-Account-Pass-2026-xK9";
-const hours = [0, 1, 2, 3, 4].map((weekday) => ({ weekday, open: true, windows: [{ from: "09:00", to: "18:00" }] })).concat([{ weekday: 5, open: false, windows: [{ from: "09:00", to: "13:00" }] }, { weekday: 6, open: false, windows: [{ from: "09:00", to: "17:00" }] }]);
-const services = [{ name: "×ª×¡×¤×•×¨×ª", durationMinutes: 30, priceNis: 80 }, { name: "×¦×‘×¢", durationMinutes: 60, priceNis: 200 }];
-const admin = createClient(URL_, SECRET, { auth: { persistSession: false } });
-const lines = ["Local test accounts for the security scan (password for all: " + PASSWORD + ")"];
-
-for (const label of ["owner-a", "owner-b"]) {
-  const email = `${label}@scan.example.com`;
-  const created = await admin.auth.admin.createUser({ email, password: PASSWORD, email_confirm: true });
-  if (created.error) throw created.error;
-  const db = createClient(URL_, KEY, { auth: { persistSession: false } });
-  const login = await db.auth.signInWithPassword({ email, password: PASSWORD });
-  if (login.error) throw login.error;
-  const slug = `scan-${label}`;
-  const biz = await db.rpc("create_business", { p_name: `×¢×¡×§ ${label}`, p_kind: "barber", p_phone: "+972501234567", p_slug: slug, p_services: services, p_hours: hours });
-  if (biz.error) throw biz.error;
-  const pub = await db.rpc("publish_business", { p_business: biz.data.id });
-  if (pub.error) throw pub.error;
-  lines.push(`${label}: ${email}  business id ${biz.data.id}  public page /book/${slug}`);
+const projectId = process.env.FIREBASE_PROJECT_ID || process.env.GOOGLE_CLOUD_PROJECT;
+const tenantId = process.env.FIREBASE_TENANT_ID_TORI;
+const dbUrl = process.env.SERVICE_DATABASE_URL || process.env.DATABASE_URL || process.env.CLOUD_SQL_DATABASE_URL;
+if (!projectId || !tenantId || !dbUrl) {
+  throw new Error("FIREBASE_PROJECT_ID, FIREBASE_TENANT_ID_TORI, and DATABASE_URL are required.");
 }
-lines.push("Both owners are normal business owners (no platform admin). Sign in at /auth/login. Owner A must not be able to reach owner B's data, and the other way round.");
+
+const PASSWORD = "Scan-Account-Pass-2026-xK9";
+const hours = [0, 1, 2, 3, 4]
+  .map((weekday) => ({ weekday, open: true, windows: [{ from: "09:00", to: "18:00" }] }))
+  .concat([
+    { weekday: 5, open: false, windows: [{ from: "09:00", to: "13:00" }] },
+    { weekday: 6, open: false, windows: [{ from: "09:00", to: "17:00" }] },
+  ]);
+const services = [
+  { name: "תספורת", durationMinutes: 30, priceNis: 80 },
+  { name: "צבע", durationMinutes: 60, priceNis: 200 },
+];
+
+const app = getApps()[0] ?? initializeApp({ credential: applicationDefault(), projectId });
+const tenantAuth = getAuth(app).tenantManager().authForTenant(tenantId);
+const pool = new Pool({ connectionString: dbUrl });
+const lines = ["Local test accounts for the security scan"];
+
+try {
+  for (const label of ["owner-a", "owner-b"]) {
+    const email = `${label}@scan.example.com`;
+    let fbUser;
+    try {
+      fbUser = await tenantAuth.createUser({ email, password: PASSWORD, emailVerified: true });
+    } catch (err) {
+      if (err?.code === "auth/email-already-exists") {
+        fbUser = await tenantAuth.getUserByEmail(email);
+      } else {
+        throw err;
+      }
+    }
+
+    const upsert = await pool.query(
+      `INSERT INTO public.app_users (tenant_id, firebase_uid, email, email_confirmed_at)
+       VALUES ($1, $2, $3, now())
+       ON CONFLICT (tenant_id, firebase_uid) DO UPDATE
+         SET email = EXCLUDED.email, email_confirmed_at = COALESCE(public.app_users.email_confirmed_at, now()), updated_at = now()
+       RETURNING id`,
+      [tenantId, fbUser.uid, email],
+    );
+    const appUserId = upsert.rows[0].id;
+    const slug = `scan-${label}`;
+
+    const client = await pool.connect();
+    let bizId;
+    try {
+      await client.query("BEGIN");
+      await client.query(
+        "SELECT set_config('app.current_user_id', $1, true), set_config('app.current_jwt', $2, true)",
+        [appUserId, JSON.stringify({ sub: appUserId, email, email_verified: true, aal: "aal1" })],
+      );
+      const made = await client.query(
+        "SELECT * FROM public.create_business(p_name => $1, p_kind => $2, p_phone => $3, p_slug => $4, p_services => $5::jsonb, p_hours => $6::jsonb)",
+        [`עסק ${label}`, "barber", "+972501234567", slug, JSON.stringify(services), JSON.stringify(hours)],
+      );
+      bizId = made.rows[0].id;
+      await client.query("SELECT * FROM public.publish_business(p_business => $1)", [bizId]);
+      await client.query("COMMIT");
+    } catch (err) {
+      await client.query("ROLLBACK").catch(() => {});
+      throw err;
+    } finally {
+      client.release();
+    }
+
+    lines.push(`${label}: ${email}  business id ${bizId}  public page /book/${slug}`);
+  }
+} finally {
+  await pool.end();
+}
+
+lines.push("Both owners are normal business owners (no platform admin). Owner A must not reach owner B's data.");
 writeFileSync("strix-credentials.txt", lines.join("\n") + "\n");
 console.log(lines.join("\n"));

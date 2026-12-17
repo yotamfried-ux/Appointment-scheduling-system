@@ -79,6 +79,10 @@ export async function proxy(request: NextRequest) {
   const csp = buildCsp({
     nonce,
     isDev: process.env.NODE_ENV === "development",
+    extraConnectOrigins: [
+      "https://identitytoolkit.googleapis.com",
+      "https://securetoken.googleapis.com",
+    ],
   });
 
   // The CSP + nonce must be on the *request* too so Next.js can stamp the nonce
