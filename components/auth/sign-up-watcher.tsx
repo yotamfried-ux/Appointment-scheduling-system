@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { CheckCircle2, Loader2, Sparkles } from "lucide-react";
 import { checkSignupVerificationAction } from "@/app/auth/actions";
+import { createServerSessionFromUser } from "@/lib/auth/totp-client";
+import { getFirebaseClientAuth } from "@/lib/firebase/client";
 
 export function SignUpWatcher({
   waitingText = "ממתין לאימות כתובת האימייל…",
@@ -17,26 +19,44 @@ export function SignUpWatcher({
 
   useEffect(() => {
     let active = true;
-    let timer: NodeJS.Timeout;
+    let timer: ReturnType<typeof setTimeout>;
     const startTime = Date.now();
-    const MAX_DURATION_MS = 10 * 60 * 1000; // 10 minutes
+    const MAX_DURATION_MS = 10 * 60 * 1000;
 
     async function poll() {
       if (!active || status === "verified") return;
       if (Date.now() - startTime > MAX_DURATION_MS) return;
 
       try {
+        // 1. Same-browser Firebase user reload check -> establish server session cookie directly
+        const auth = getFirebaseClientAuth();
+        if (auth.currentUser) {
+          await auth.currentUser.reload();
+          if (auth.currentUser.emailVerified && active) {
+            const sessionRes = await createServerSessionFromUser(auth.currentUser);
+            setStatus("verified");
+            setTimeout(() => {
+              window.location.href = sessionRes.ok ? "/dashboard" : "/auth/login?verified=1";
+            }, 800);
+            return;
+          }
+        }
+      } catch {
+        // Fall through to server-side check
+      }
+
+      try {
+        // 2. Cross-device verification check via server Identity Platform lookup
         const result = await checkSignupVerificationAction();
         if (result.verified && active) {
           setStatus("verified");
-          // Give user a brief moment to see the success state, then redirect
           setTimeout(() => {
-            window.location.href = result.redirect || "/dashboard";
+            window.location.href = result.redirect || "/auth/login?verified=1";
           }, 800);
           return;
         }
       } catch {
-        // Silently continue polling on transient network glitches
+        // Continue polling on transient glitches
       }
 
       if (active) {

@@ -7,6 +7,7 @@ import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import type { z } from "zod";
+import { createUserWithEmailAndPassword, sendEmailVerification } from "firebase/auth";
 import { AuthCard, FormError } from "@/components/auth/auth-card";
 import { FormField } from "@/components/patterns/form-field";
 import { PasswordInput } from "@/components/patterns/password-input";
@@ -14,7 +15,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { authErrorKey } from "@/lib/auth/errors";
 import { signUpSchema } from "@/lib/auth/schemas";
-import { signUpAction } from "@/app/auth/actions";
+import { recordPendingSignupAction } from "@/app/auth/actions";
+import { getFirebaseClientAuth } from "@/lib/firebase/client";
 
 export function SignUpForm() {
   const t = useTranslations("auth");
@@ -33,8 +35,11 @@ export function SignUpForm() {
   const onSubmit = handleSubmit(async ({ email, password }) => {
     setServerErrorKey(null);
     try {
-      const r = await signUpAction({ email, password });
-      if (!r.ok) return setServerErrorKey(r.errorKey);
+      const auth = getFirebaseClientAuth();
+      const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
+      const continueUrl = `${window.location.origin}/auth/verified`;
+      await sendEmailVerification(cred.user, { url: continueUrl });
+      await recordPendingSignupAction({ email: email.trim() }).catch(() => {});
       router.push("/auth/sign-up-success");
     } catch (e) {
       setServerErrorKey(authErrorKey(e));

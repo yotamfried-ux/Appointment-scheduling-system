@@ -1,59 +1,67 @@
-// Manual security checks against a LOCAL throw-away copy (see docs/evidence/security-pentest-2026-10-21.md). Never point this at production.
-import { login, req, check, URL_, KEY, BASE } from "./lib.mjs";
-const createClient = () => { throw new Error("NOT_MIGRATED: Supabase client removed; migrate script to Cloud SQL."); };
-const A = await login("owner-a"), B = await login("owner-b");
-const anon = createClient(URL_, KEY, { auth: { persistSession: false } });
-const { data: bizB } = await B.db.from("businesses").select("id,slug,name");
-const bId = bizB?.[0]?.id; check("B can read own business via REST (control)", !!bId, JSON.stringify(bizB).slice(0,80));
-const rest = async (client, path, init = {}) => { const tok = (await client.auth.getSession()).data.session?.access_token ?? KEY; const r = await fetch(`${URL_}/rest/v1/${path}`, { ...init, headers: { apikey: KEY, authorization: `Bearer ${tok}`, "content-type": "application/json", prefer: "return=representation", ...(init.headers ?? {}) } }); const t = await r.text(); return { s: r.status, t }; };
-// discover exposed tables from OpenAPI
-const oa = await rest(anon, ""); let defs = []; try { defs = Object.keys(JSON.parse(oa.t).definitions ?? JSON.parse(oa.t).paths ?? {}); } catch {}
-console.log("INFO anon-visible REST surface:", oa.s, defs.slice(0,60).join(" "));
-const tables = ["businesses","appointments","customers","services","subscriptions","audit_log","notification_outbox","notif_suppressions","booking_rate_limits","idempotency_keys","business_members","people","waitlist_entries","customer_notes","platform_admins","profiles","consents"];
-for (const t of tables) {
-  const an = await rest(anon, `${t}?select=*&limit=5`);
-  const rowsAnon = (() => { try { const j = JSON.parse(an.t); return Array.isArray(j) ? j.length : -1; } catch { return -1; } })();
-  check(`anon cannot read ${t}`, an.s >= 400 || rowsAnon === 0, `status ${an.s} rows ${rowsAnon} ${an.s<400?an.t.slice(0,80):""}`);
-  const ax = await rest(A.db, `${t}?select=*&business_id=eq.${bId}&limit=5`);
-  let rowsA = 0; try { const j = JSON.parse(ax.t); rowsA = Array.isArray(j) ? j.length : 0; } catch {}
-  check(`owner A cannot read B's rows in ${t}`, rowsA === 0, `status ${ax.s} rows ${rowsA}`);
+// Manual security check against a LOCAL throw-away Cloud SQL/PostgreSQL copy.
+// Verifies PostgreSQL RLS isolation under `tori_app` with `app.current_user_id` GUCs.
+import { login, check, createPgPool, results } from "./lib.mjs";
+
+const A = await login("owner-a");
+const B = await login("owner-b");
+const pool = createPgPool();
+
+async function queryAsUser(userId, sql, params = []) {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query(
+      "SELECT set_config('app.current_user_id', $1, true), set_config('app.current_jwt', $2, true)",
+      [userId ?? "", userId ? JSON.stringify({ sub: userId, aal: "aal1" }) : ""],
+    );
+    const res = await client.query(sql, params);
+    await client.query("COMMIT");
+    return { ok: true, rows: res.rows };
+  } catch (err) {
+    await client.query("ROLLBACK").catch(() => {});
+    return { ok: false, error: err instanceof Error ? err.message : String(err), rows: [] };
+  } finally {
+    client.release();
+  }
 }
-// A reading businesses table filtered to B's id
-const ab = await rest(A.db, `businesses?id=eq.${bId}&select=*`); check("owner A cannot read B's business row", ab.s>=400 || ab.t === "[]", ab.t.slice(0,100));
-// writes
-for (const [m, p, body] of [["PATCH",`businesses?id=eq.${bId}`,{name:"pwned"}],["DELETE",`businesses?id=eq.${bId}`],["POST","businesses",{name:"x",slug:"x-evil"}],["PATCH",`appointments?business_id=eq.${bId}`,{status:"cancelled"}],["POST","subscriptions",{business_id:bId,plan_id:"pro",status:"active"}],["PATCH",`subscriptions?business_id=eq.${bId}`,{plan_id:"pro",status:"active"}],["POST","audit_log",{business_id:bId,action:"x"}]]) {
-  const x = await rest(A.db, p, { method: m, body: body ? JSON.stringify(body) : undefined });
-  let n = 0; try { const j = JSON.parse(x.t); n = Array.isArray(j) ? j.length : 0; } catch {}
-  check(`A ${m} ${p.split("?")[0]} (B's) no effect`, n === 0, `status ${x.s} ${x.t.slice(0,90)}`);
+
+try {
+  const bizB = await queryAsUser(B.user.id, "SELECT id, slug, name FROM public.businesses");
+  const bId = bizB.rows[0]?.id;
+  check("B can read own business under RLS (control)", !!bId, JSON.stringify(bizB.rows).slice(0, 80));
+
+  const tables = [
+    "businesses",
+    "appointments",
+    "customers",
+    "services",
+    "subscriptions",
+    "audit_log",
+    "business_members",
+    "waitlist_entries",
+    "platform_admins",
+    "profiles",
+  ];
+
+  for (const t of tables) {
+    const anonRes = await queryAsUser("", `SELECT * FROM public.${t} LIMIT 5`);
+    check(`unauthenticated tori_app cannot read ${t}`, !anonRes.ok || anonRes.rows.length === 0, `rows=${anonRes.rows.length}`);
+  }
+
+  const ab = await queryAsUser(A.user.id, "SELECT * FROM public.businesses WHERE id = $1", [bId]);
+  check("owner A cannot read B's business row", ab.rows.length === 0, `rows=${ab.rows.length}`);
+
+  const adm = await queryAsUser(A.user.id, "SELECT * FROM public.platform_admins");
+  check("normal owner A cannot read platform_admins", adm.rows.length === 0, `rows=${adm.rows.length}`);
+
+  const ins = await queryAsUser(
+    A.user.id,
+    "INSERT INTO public.services (business_id, name, duration_minutes, price_cents, currency) VALUES ($1, 'tamper', 30, 0, 'ILS')",
+    [bId],
+  );
+  check("owner A cannot INSERT into B's services", !ins.ok, ins.error ?? "unexpected success");
+} finally {
+  await pool.end();
 }
-// own-subscription escalation: A tries to upgrade own plan
-const own = await rest(A.db, "subscriptions?select=*"); console.log("INFO A sees own subscription rows:", own.s, own.t.slice(0,160));
-const up = await rest(A.db, "subscriptions", { method: "PATCH", body: JSON.stringify({ plan_id: "pro", status: "active", trial_ends_at: null, current_period_end: "2099-01-01" }) });
-check("owner cannot self-upgrade subscription via REST", up.s >= 400 || up.t === "[]", `status ${up.s} ${up.t.slice(0,100)}`);
-const up2 = await rest(A.db, "businesses", { method: "PATCH", body: JSON.stringify({ published: true, slug: "hijack" }) }); console.log("INFO A PATCH own business via REST:", up2.s, up2.t.slice(0,140));
-// RPC surface
-const rp = await rest(anon, ""); 
-const rpcs = (JSON.parse(rp.t).paths ? Object.keys(JSON.parse(rp.t).paths).filter(p=>p.startsWith("/rpc/")) : []);
-console.log("INFO RPCs visible to anon:", rpcs.join(" ") || "(none listed)");
-const rpA = await rest(A.db, ""); const rpcsA = (JSON.parse(rpA.t).paths ? Object.keys(JSON.parse(rpA.t).paths).filter(p=>p.startsWith("/rpc/")) : []);
-console.log("INFO RPCs visible to authenticated:", rpcsA.join(" "));
-for (const name of ["purge_deleted_businesses","subscription_state","change_business_slug","slug_available","notif_suppress","create_business","publish_business"]) {
-  const ar = await rest(anon, `rpc/${name}`, { method: "POST", body: "{}" });
-  check(`anon rpc/${name} not executable`, ar.s >= 400, `status ${ar.s} ${ar.t.slice(0,90)}`);
-}
-// cross-tenant via RPCs with B's id as A
-for (const [name, body] of [["publish_business",{p_business:bId}],["change_business_slug",{p_business:bId,p_slug:"hijacked-b"}],["subscription_state",{p_business:bId}]]) {
-  const x = await rest(A.db, `rpc/${name}`, { method: "POST", body: JSON.stringify(body) });
-  console.log(`INFO A rpc/${name}(B):`, x.s, x.t.slice(0,120));
-}
-const still = await rest(B.db, `businesses?id=eq.${bId}&select=slug,name`); check("B's business unchanged after A's attempts", still.t.includes("scan-owner-b") && !still.t.includes("pwned"), still.t.slice(0,100));
-// private schema
-for (const sch of ["private","auth","storage"]) { const x = await fetch(`${URL_}/rest/v1/`, { headers: { apikey: KEY, "accept-profile": sch, authorization: `Bearer ${A.token}` } }); check(`schema ${sch} not exposed via PostgREST`, x.status >= 400, `status ${x.status}`); }
-// secret key from browser? publishable key must not carry service role
-const jwtLike = KEY.startsWith("sb_publishable_"); check("browser key is the publishable key", jwtLike);
-// auth endpoints: admin API with publishable key
-const adm = await fetch(`${URL_}/auth/v1/admin/users`, { headers: { apikey: KEY, authorization: `Bearer ${A.token}` } }); check("auth admin API denied to normal owner", adm.status >= 400, `status ${adm.status}`);
-// signup abuse: self-assigning role via metadata
-const sx = createClient(URL_, KEY, { auth: { persistSession: false } });
-const { data: su, error: se } = await sx.auth.signUp({ email: `esc-${Date.now()}@scan.example.com`, password: "Scan-Account-Pass-2026-xK9", options: { data: { role: "service_role", is_platform_admin: true } } });
-console.log("INFO signup with privileged metadata:", se?.message ?? "accepted", JSON.stringify(su?.user?.app_metadata));
+
+process.exit(results.every((r) => r.ok) ? 0 : 1);

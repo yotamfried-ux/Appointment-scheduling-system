@@ -1,10 +1,14 @@
 # Cloud Build CI for Appointment-scheduling-system (tori-appointments-d2r)
 # Cloud Run service tori-appointments-staging mounts Cloud SQL instance
-# d2r-management:us-central1:d2r-shared-pg via --add-cloudsql-instances
-# and DATABASE_URL=tori-database-url:latest via --set-secrets.
+# d2r-management:us-central1:d2r-shared-pg via --add-cloudsql-instances,
+# DATABASE_URL=tori-database-url:latest and SERVICE_DATABASE_URL=tori-service-database-url:latest via --set-secrets.
 steps:
   - name: 'node:22'
     entrypoint: 'bash'
+    env:
+      - 'NEXT_PUBLIC_FIREBASE_TENANT_ID_TORI=${_NEXT_PUBLIC_FIREBASE_TENANT_ID_TORI}'
+      - 'NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=${_NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN}'
+      - 'NEXT_PUBLIC_FIREBASE_API_KEY=${_NEXT_PUBLIC_FIREBASE_API_KEY}'
     args:
       - '-c'
       - |
@@ -14,6 +18,11 @@ steps:
         npm test
         npm run build
         npm run check:bundle
+
+substitutions:
+  _NEXT_PUBLIC_FIREBASE_TENANT_ID_TORI: 'tori-a8dfz'
+  _NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: 'd2r-management.firebaseapp.com'
+  _NEXT_PUBLIC_FIREBASE_API_KEY: ''
 
 options:
   logging: CLOUD_LOGGING_ONLY

@@ -7,6 +7,13 @@ import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import type { z } from "zod";
+import {
+  getMultiFactorResolver,
+  signInWithEmailAndPassword,
+  signOut as firebaseSignOut,
+  type MultiFactorError,
+  type MultiFactorResolver,
+} from "firebase/auth";
 import { AuthCard, FormError } from "@/components/auth/auth-card";
 import { FormField } from "@/components/patterns/form-field";
 import { PasswordInput } from "@/components/patterns/password-input";
@@ -14,13 +21,20 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { authErrorKey } from "@/lib/auth/errors";
 import { loginSchema } from "@/lib/auth/schemas";
-import { loginAction } from "@/app/auth/actions";
+import { checkLoginRateLimitAction } from "@/app/auth/actions";
+import { createServerSessionFromUser, resolveTotpSignIn } from "@/lib/auth/totp-client";
+import { getFirebaseClientAuth } from "@/lib/firebase/client";
 
 export function LoginForm({ verified = false }: { verified?: boolean }) {
   const t = useTranslations("auth");
   const tv = useTranslations("auth.validation");
+  const tm = useTranslations("auth.mfa");
   const router = useRouter();
   const [serverErrorKey, setServerErrorKey] = useState<string | null>(null);
+  const [mfaResolver, setMfaResolver] = useState<MultiFactorResolver | null>(null);
+  const [totpCode, setTotpCode] = useState("");
+  const [mfaBusy, setMfaBusy] = useState(false);
+
   const schema = useMemo(() => loginSchema((k) => tv(k)), [tv]);
   type Values = z.infer<typeof schema>;
   const {
@@ -32,14 +46,98 @@ export function LoginForm({ verified = false }: { verified?: boolean }) {
   const onSubmit = handleSubmit(async ({ email, password }) => {
     setServerErrorKey(null);
     try {
-      const r = await loginAction({ email, password });
-      if (!r.ok) return setServerErrorKey(r.errorKey);
-      router.push(r.mfaRequired ? "/auth/mfa" : "/dashboard");
+      const rate = await checkLoginRateLimitAction({ email });
+      if (!rate.ok) {
+        setServerErrorKey(rate.errorKey);
+        return;
+      }
+
+      const auth = getFirebaseClientAuth();
+      const cred = await signInWithEmailAndPassword(auth, email.trim(), password);
+
+      if (!cred.user.emailVerified) {
+        await firebaseSignOut(auth).catch(() => {});
+        setServerErrorKey("email_not_confirmed");
+        return;
+      }
+
+      const sessionRes = await createServerSessionFromUser(cred.user);
+      if (!sessionRes.ok) {
+        setServerErrorKey(sessionRes.errorKey ?? "invalid_credentials");
+        return;
+      }
+
+      router.push("/dashboard");
       router.refresh();
     } catch (e) {
+      const code = e && typeof e === "object" ? (e as { code?: unknown }).code : undefined;
+      if (code === "auth/multi-factor-auth-required") {
+        try {
+          const auth = getFirebaseClientAuth();
+          const resolver = getMultiFactorResolver(auth, e as MultiFactorError);
+          setMfaResolver(resolver);
+          setTotpCode("");
+          return;
+        } catch (mfaErr) {
+          setServerErrorKey(authErrorKey(mfaErr));
+          return;
+        }
+      }
       setServerErrorKey(authErrorKey(e));
     }
   });
+
+  async function onSubmitTotp(e: React.FormEvent) {
+    e.preventDefault();
+    if (!mfaResolver) return;
+    setServerErrorKey(null);
+    setMfaBusy(true);
+    try {
+      const user = await resolveTotpSignIn(mfaResolver, totpCode);
+      if (!user.emailVerified) {
+        await firebaseSignOut(getFirebaseClientAuth()).catch(() => {});
+        setMfaResolver(null);
+        setServerErrorKey("email_not_confirmed");
+        return;
+      }
+      const sessionRes = await createServerSessionFromUser(user);
+      if (!sessionRes.ok) {
+        setServerErrorKey(sessionRes.errorKey ?? "invalid_credentials");
+        return;
+      }
+      router.push("/dashboard");
+      router.refresh();
+    } catch (err) {
+      setServerErrorKey(authErrorKey(err));
+    } finally {
+      setMfaBusy(false);
+    }
+  }
+
+  if (mfaResolver) {
+    return (
+      <AuthCard title={tm("title")} description={tm("description")}>
+        <form method="post" onSubmit={onSubmitTotp} noValidate className="grid gap-5">
+          <FormError message={serverErrorKey ? t(`errors.${serverErrorKey}`) : null} />
+          <FormField label={tm("code")}>
+            {(a) => (
+              <Input
+                {...a}
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                maxLength={6}
+                value={totpCode}
+                onChange={(e) => setTotpCode(e.target.value.replace(/\D/g, ""))}
+              />
+            )}
+          </FormField>
+          <Button type="submit" size="lg" className="w-full" disabled={mfaBusy || totpCode.length !== 6}>
+            {mfaBusy ? tm("submitting") : tm("submit")}
+          </Button>
+        </form>
+      </AuthCard>
+    );
+  }
 
   return (
     <AuthCard

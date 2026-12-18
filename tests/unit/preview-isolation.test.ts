@@ -58,13 +58,15 @@ describe("Preview Isolation & Protection", () => {
       await expect(createClient()).rejects.toThrow("system-db is not configured");
       expect(() => systemDb()).toThrow("system-db is not configured");
     });
-    it("createClient and systemDb return pg-backed client with auth stubbed as NOT_MIGRATED", async () => {
+    it("createClient and systemDb return pg-backed client with Firebase auth adapter", async () => {
       process.env.APP_ENV = "production";
       process.env.DATABASE_URL = "postgresql://tori_app:pw@/tori_db?host=/cloudsql/d2r-management:us-central1:d2r-shared-pg";
       const client = await createClient();
       expect(typeof client.from).toBe("function");
       expect(typeof systemDb().from).toBe("function");
-      await expect(client.auth.getUser()).rejects.toThrow("NOT_MIGRATED");
+      const userRes = await client.auth.getUser();
+      expect(userRes.error).toBeNull();
+      expect(userRes.data?.user).toBeNull();
     });
   });
 
