@@ -24,18 +24,18 @@ steps:
   - id: deploy
     name: 'gcr.io/google.com/cloudsdktool/cloud-sdk:slim'
     entrypoint: 'bash'
-    secretEnv: ['NEXT_PUBLIC_FIREBASE_API_KEY', 'NEXT_PUBLIC_SITE_URL', 'NEXT_PUBLIC_LEGAL_CONTACT', 'NEXT_PUBLIC_A11Y_CONTACT']
+    secretEnv: ['NEXT_PUBLIC_FIREBASE_API_KEY', 'NEXT_PUBLIC_LEGAL_CONTACT', 'NEXT_PUBLIC_A11Y_CONTACT']
     args:
       - '-c'
       - |
         set -u
         S=${_SERVICE}; R=${_REGION}
         PREV=$$(gcloud run services describe $$S --region=$$R --format='value(status.latestReadyRevisionName)')
-        for k in NEXT_PUBLIC_FIREBASE_API_KEY NEXT_PUBLIC_SITE_URL NEXT_PUBLIC_LEGAL_CONTACT NEXT_PUBLIC_A11Y_CONTACT; do
+        for k in NEXT_PUBLIC_FIREBASE_API_KEY NEXT_PUBLIC_LEGAL_CONTACT NEXT_PUBLIC_A11Y_CONTACT; do
           v=$$(printf '%s' "$${!k}" | tr -d '\r\n ')
           printf '%s: "%s"\n' "$$k" "$$v" >> /tmp/buildenv.yaml
         done
-        printf 'NEXT_PUBLIC_FIREBASE_TENANT_ID_TORI: "%s"\nNEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: "%s"\n' '${_NEXT_PUBLIC_FIREBASE_TENANT_ID_TORI}' '${_NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN}' >> /tmp/buildenv.yaml
+        printf 'NEXT_PUBLIC_FIREBASE_TENANT_ID_TORI: "%s"\nNEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: "%s"\nNEXT_PUBLIC_SITE_URL: "%s"\n' '${_NEXT_PUBLIC_FIREBASE_TENANT_ID_TORI}' '${_NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN}' '${_SITE_URL}' >> /tmp/buildenv.yaml
         gcloud run deploy $$S --source . --region=$$R --build-env-vars-file=/tmp/buildenv.yaml --quiet || { echo DEPLOY_FAILED; exit 1; }
         URL=$$(gcloud run services describe $$S --region=$$R --format='value(status.url)')
         CODE=$$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 "$$URL/auth/login" || echo 000)
@@ -49,8 +49,6 @@ availableSecrets:
   secretManager:
     - versionName: projects/$PROJECT_ID/secrets/tori-firebase-web-api-key/versions/latest
       env: 'NEXT_PUBLIC_FIREBASE_API_KEY'
-    - versionName: projects/$PROJECT_ID/secrets/NEXT_PUBLIC_SITE_URL/versions/latest
-      env: 'NEXT_PUBLIC_SITE_URL'
     - versionName: projects/$PROJECT_ID/secrets/NEXT_PUBLIC_LEGAL_CONTACT/versions/latest
       env: 'NEXT_PUBLIC_LEGAL_CONTACT'
     - versionName: projects/$PROJECT_ID/secrets/NEXT_PUBLIC_A11Y_CONTACT/versions/latest
@@ -59,6 +57,7 @@ availableSecrets:
 substitutions:
   _NEXT_PUBLIC_FIREBASE_TENANT_ID_TORI: 'tori-a8dfz'
   _NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: 'd2r-management.firebaseapp.com'
+  _SITE_URL: 'https://turim.d2ryf.com'
   _SERVICE: 'tori-appointments-staging'
   _REGION: 'us-central1'
 
