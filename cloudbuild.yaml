@@ -32,10 +32,11 @@ steps:
         S=${_SERVICE}; R=${_REGION}
         PREV=$$(gcloud run services describe $$S --region=$$R --format='value(status.latestReadyRevisionName)')
         for k in NEXT_PUBLIC_FIREBASE_API_KEY NEXT_PUBLIC_SITE_URL NEXT_PUBLIC_LEGAL_CONTACT NEXT_PUBLIC_A11Y_CONTACT; do
-          printf '%s: "%s"\n' "$$k" "$${!k}" >> /tmp/buildenv.yaml
+          v=$$(printf '%s' "$${!k}" | tr -d '\r\n ')
+          printf '%s: "%s"\n' "$$k" "$$v" >> /tmp/buildenv.yaml
         done
         printf 'NEXT_PUBLIC_FIREBASE_TENANT_ID_TORI: "%s"\nNEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: "%s"\n' '${_NEXT_PUBLIC_FIREBASE_TENANT_ID_TORI}' '${_NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN}' >> /tmp/buildenv.yaml
-        gcloud run deploy $$S --source . --region=$$R --build-env-vars-file=/tmp/buildenv.yaml --quiet
+        gcloud run deploy $$S --source . --region=$$R --build-env-vars-file=/tmp/buildenv.yaml --quiet || { echo DEPLOY_FAILED; exit 1; }
         URL=$$(gcloud run services describe $$S --region=$$R --format='value(status.url)')
         CODE=$$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 "$$URL/auth/login" || echo 000)
         echo "smoke /auth/login -> $$CODE (previous revision: $$PREV)"
