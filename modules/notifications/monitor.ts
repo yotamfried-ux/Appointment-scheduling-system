@@ -299,7 +299,7 @@ async function sendAlertEmail(params: AlertEmailParams): Promise<{ id: string }>
   const componentList = components.join(", ");
   const prefix = isSimulation ? "[TEST SIMULATION] " : "";
   const subject = `${prefix}[ALERT] Tori Production Monitor Incident — ${componentList}`;
-  const logsUrl = "https://vercel.com/yotamfried-ux/appointment-scheduling-system/logs";
+  const logsUrl = "https://console.cloud.google.com/run/detail/us-central1/tori-appointments-staging/logs?project=tori-appointments-d2r";
 
   const simulationNotice = isSimulation
     ? "\n*** THIS IS A SAFE OPERATOR DRILL / SIMULATION. NO REAL PRODUCTION SERVICE IS IMPAIRED. ***\n"
@@ -359,7 +359,7 @@ async function sendRecoveryEmail(params: RecoveryEmailParams): Promise<{ id: str
   const recipient = platformAdminEmail();
   const prefix = isSimulation ? "[TEST SIMULATION - RESOLVED] " : "[RESOLVED] ";
   const subject = `${prefix}Tori Production Monitor — All systems operational`;
-  const logsUrl = "https://vercel.com/yotamfried-ux/appointment-scheduling-system/logs";
+  const logsUrl = "https://console.cloud.google.com/run/detail/us-central1/tori-appointments-staging/logs?project=tori-appointments-d2r";
 
   const text = [
     `${isSimulation ? "TEST DRILL RECOVERY" : "RECOVERY NOTICE"}: Production Systems Operational`,

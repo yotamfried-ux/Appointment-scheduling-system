@@ -22,7 +22,6 @@
   "enabledPlugins": {
     "superpowers@claude-plugins-official": true,
     "ui-ux-pro-max@ui-ux-pro-max-skill": true,
-    "supabase@claude-plugins-official": true,
     "design@knowledge-work-plugins": true
   }
 }

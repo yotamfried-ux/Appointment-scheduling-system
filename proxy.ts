@@ -20,7 +20,7 @@ export async function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
 
   // Centralized Fail-Closed Preview Isolation:
-  // When running in Vercel Preview without an authorized isolated DB, block all DB access
+  // When running in a preview environment without an authorized isolated DB, block all DB access
   if (isPreviewWithoutDb()) {
     // 1. Health checks: liveness passes, readiness reports unavailable
     if (pathname === "/api/health") {
