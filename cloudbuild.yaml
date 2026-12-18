@@ -1,14 +1,16 @@
-# Cloud Build CI for Appointment-scheduling-system (tori-appointments-d2r)
-# Cloud Run service tori-appointments-staging mounts Cloud SQL instance
-# d2r-management:us-central1:d2r-shared-pg via --add-cloudsql-instances,
-# DATABASE_URL=tori-database-url:latest and SERVICE_DATABASE_URL=tori-service-database-url:latest via --set-secrets.
+# Cloud Build CI + deploy for Appointment-scheduling-system (tori-appointments-d2r).
+# Cloud Run service tori-appointments-staging keeps its runtime env/secrets/Cloud SQL attachment
+# (d2r-management:us-central1:d2r-shared-pg); `gcloud run deploy --source` only replaces the image.
+# NEXT_PUBLIC_* values are inlined at build time and come from Secret Manager (availableSecrets);
+# never pass them as manual substitutions. Run: gcloud builds submit --config cloudbuild.yaml .
 steps:
-  - name: 'node:22'
+  - id: ci
+    name: 'node:22'
     entrypoint: 'bash'
     env:
       - 'NEXT_PUBLIC_FIREBASE_TENANT_ID_TORI=${_NEXT_PUBLIC_FIREBASE_TENANT_ID_TORI}'
       - 'NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=${_NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN}'
-      - 'NEXT_PUBLIC_FIREBASE_API_KEY=${_NEXT_PUBLIC_FIREBASE_API_KEY}'
+    secretEnv: ['NEXT_PUBLIC_FIREBASE_API_KEY']
     args:
       - '-c'
       - |
@@ -19,10 +21,45 @@ steps:
         npm run build
         npm run check:bundle
 
+  - id: deploy
+    name: 'gcr.io/google.com/cloudsdktool/cloud-sdk:slim'
+    entrypoint: 'bash'
+    secretEnv: ['NEXT_PUBLIC_FIREBASE_API_KEY', 'NEXT_PUBLIC_SITE_URL', 'NEXT_PUBLIC_LEGAL_CONTACT', 'NEXT_PUBLIC_A11Y_CONTACT']
+    args:
+      - '-c'
+      - |
+        set -u
+        S=${_SERVICE}; R=${_REGION}
+        PREV=$$(gcloud run services describe $$S --region=$$R --format='value(status.latestReadyRevisionName)')
+        for k in NEXT_PUBLIC_FIREBASE_API_KEY NEXT_PUBLIC_SITE_URL NEXT_PUBLIC_LEGAL_CONTACT NEXT_PUBLIC_A11Y_CONTACT; do
+          printf '%s: "%s"\n' "$$k" "$${!k}" >> /tmp/buildenv.yaml
+        done
+        printf 'NEXT_PUBLIC_FIREBASE_TENANT_ID_TORI: "%s"\nNEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: "%s"\n' '${_NEXT_PUBLIC_FIREBASE_TENANT_ID_TORI}' '${_NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN}' >> /tmp/buildenv.yaml
+        gcloud run deploy $$S --source . --region=$$R --build-env-vars-file=/tmp/buildenv.yaml --quiet
+        URL=$$(gcloud run services describe $$S --region=$$R --format='value(status.url)')
+        CODE=$$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 "$$URL/auth/login" || echo 000)
+        echo "smoke /auth/login -> $$CODE (previous revision: $$PREV)"
+        if [ "$$CODE" != "200" ]; then
+          gcloud run services update-traffic $$S --region=$$R --to-revisions=$$PREV=100 --quiet
+          echo "ROLLED_BACK to $$PREV"; exit 1
+        fi
+
+availableSecrets:
+  secretManager:
+    - versionName: projects/$PROJECT_ID/secrets/tori-firebase-web-api-key/versions/latest
+      env: 'NEXT_PUBLIC_FIREBASE_API_KEY'
+    - versionName: projects/$PROJECT_ID/secrets/NEXT_PUBLIC_SITE_URL/versions/latest
+      env: 'NEXT_PUBLIC_SITE_URL'
+    - versionName: projects/$PROJECT_ID/secrets/NEXT_PUBLIC_LEGAL_CONTACT/versions/latest
+      env: 'NEXT_PUBLIC_LEGAL_CONTACT'
+    - versionName: projects/$PROJECT_ID/secrets/NEXT_PUBLIC_A11Y_CONTACT/versions/latest
+      env: 'NEXT_PUBLIC_A11Y_CONTACT'
+
 substitutions:
   _NEXT_PUBLIC_FIREBASE_TENANT_ID_TORI: 'tori-a8dfz'
   _NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: 'd2r-management.firebaseapp.com'
-  _NEXT_PUBLIC_FIREBASE_API_KEY: ''
+  _SERVICE: 'tori-appointments-staging'
+  _REGION: 'us-central1'
 
 options:
   logging: CLOUD_LOGGING_ONLY

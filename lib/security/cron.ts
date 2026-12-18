@@ -9,7 +9,7 @@ function matchBearerSecret(header: string, secret: string): boolean {
   return timingSafeEqual(given, want);
 }
 
-/** Cron/job endpoints: `Authorization: Bearer $CRON_SECRET` (what Vercel Cron sends). Fails closed when the secret is not configured. */
+/** Cron/job endpoints: `Authorization: Bearer $CRON_SECRET` (what Cloud Scheduler sends). Fails closed when the secret is not configured. */
 export function authorizeCron(req: Request) {
   const secret = process.env.CRON_SECRET;
   if (!secret || secret.length < 16) throw fail("UNAVAILABLE", "השירות אינו מוגדר.");
