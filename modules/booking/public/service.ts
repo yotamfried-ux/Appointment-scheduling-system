@@ -184,6 +184,13 @@ function validateIntake(kind: BusinessKindId, input: C.CreateBookingInput, allow
 
 const hashOf = (x: unknown) => createHash("sha256").update(JSON.stringify(x)).digest("hex");
 
+/** The open deposit of an appointment, if it has one. */
+export async function depositFor(appointmentId: string): Promise<{ url: string; amountNis: number } | null> {
+  const { data } = await systemDb().rpc("deposit_open", { p_appointment: appointmentId });
+  const d = data as { token: string; amountCents: number } | null;
+  return d ? { url: `/pay/${d.token}`, amountNis: d.amountCents / 100 } : null;
+}
+
 export async function createBooking(c: Catalog, input: C.CreateBookingInput, idemKey: string): Promise<{ booking: z.infer<typeof C.BookingDto>; replay: boolean }> {
   if (!c.business.acceptingBookings) throw fail("BOOKINGS_CLOSED", "העסק אינו מקבל כרגע תורים חדשים.");
   const svc = findService(c, input.serviceId);
@@ -226,6 +233,7 @@ export async function createBooking(c: Catalog, input: C.CreateBookingInput, ide
   if (error) throw mapBookingError(error);
   const r = data as { replay: boolean; id: string; reference: string; status: "confirmed" | "pending"; startsAt: string; endsAt: string; resourceId?: string; location?: "business" | "customer" | "online" };
   const start = new Date(r.startsAt);
+  const deposit = r.status === "pending" ? await depositFor(r.id) : null; // PAY-06: the database decided whether this booking waits for a deposit
   const manage = signToken({ appointmentId: r.id, scope: "view", ttlSeconds: Math.max(3600, Math.floor((start.getTime() - Date.now()) / 1000) + 7 * 86_400) });
   const end = zonedParts(new Date(r.endsAt), c.business.timezone).minutes;
   return {
@@ -242,6 +250,7 @@ export async function createBooking(c: Catalog, input: C.CreateBookingInput, ide
       location: r.location ?? effectiveLocation,
       personName: c.team.length > 1 ? c.team.find((p) => p.id === r.resourceId)?.name : undefined,
       manageUrl: `/booking/${manage}`,
+      ...(deposit ? { deposit } : {}),
     },
   };
 }
@@ -284,6 +293,8 @@ export interface AppointmentView {
   attendanceConfirmedAt: string | null;
   /** NSH-01: the "I am coming" button is offered. */
   canAttend: boolean;
+  /** PAY-06: held until this deposit is paid. */
+  deposit?: { url: string; amountNis: number };
   serviceChangeAllowed: boolean;
   movedByBusinessAt: string | null;
   location?: "business" | "customer" | "online";
@@ -307,7 +318,8 @@ export async function viewAppointment(token: string): Promise<AppointmentView | 
   const canCancel = (a.status === "pending" || a.status === "confirmed") && Date.now() < Date.parse(a.cancelUntil);
   const canReschedule = canCancel && a.rescheduledCount < 3; // RSC-02: same window as cancelling
   const canAttend = (a.status === "pending" || a.status === "confirmed") && !a.attendanceConfirmedAt && Date.parse(a.endsAt) > Date.now(); // NSH-01
-  return { ...a, canCancel, canReschedule, canAttend };
+  const deposit = a.status === "pending" ? await depositFor(v.payload.a) : null;
+  return { ...a, canCancel, canReschedule, canAttend, ...(deposit ? { deposit } : {}) };
 }
 
 export type CancelOutcome = "cancelled" | "too_late" | "already" | "invalid";

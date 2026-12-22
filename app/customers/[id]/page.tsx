@@ -10,10 +10,12 @@ import { ownerPage } from "@/lib/auth/owner-page";
 import { ApiError } from "@/lib/api/http";
 import { customerDetail } from "@/modules/customers/service";
 import { formatMoney, STATUS_LABEL_HE, type StatusKey } from "@/modules/reports/metrics";
+import { customerPackages, loadConnection } from "@/modules/payments/service";
 import { zonedParts } from "@/platform/clock";
 import { z } from "zod";
 import { AnonymizeCustomer } from "./anonymize";
 import { CustomerContactCard } from "./customer-contact-card";
+import { Packages } from "./packages";
 import { NotesForm } from "./notes-form";
 import { PolicyOverride } from "./policy-override";
 
@@ -40,7 +42,9 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
   const gone = c.anonymizedAt !== null;
   const isAdmin = ctx.role === "admin" || ctx.role === "owner";
   const name = gone ? t("anonymizedName") : c.fullName;
-  const [{ data: pol }, { data: crow }] = await Promise.all([
+  const [packages, connection, { data: pol }, { data: crow }] = await Promise.all([
+    customerPackages(ctx, c.id),
+    loadConnection(ctx),
     ctx.supabase.from("businesses").select("no_show_policy, no_show_threshold").eq("id", ctx.business.id).single(),
     ctx.supabase.from("customers").select("policy_override").eq("id", c.id).single(),
   ]);
@@ -69,6 +73,7 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
         ]}
       />
       {gone || policy === "off" || !(flagged || crow?.policy_override) ? null : <PolicyOverride id={c.id} policy={policy} flagged={flagged} override={Boolean(crow?.policy_override)} />}
+      {gone ? null : <Packages customerId={c.id} items={packages} canSell={isAdmin} connected={connection?.status === "ok"} />}
       {gone ? null : <NotesForm id={c.id} initial={c.notes ?? ""} />}
       <section aria-labelledby="history" className="grid gap-3">
         <h2 id="history" className="text-lg font-semibold">{t("detail.history")}</h2>

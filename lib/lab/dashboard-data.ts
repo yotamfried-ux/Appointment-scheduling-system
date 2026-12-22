@@ -22,6 +22,12 @@ export interface LabAppointment {
   /** Real owner agenda, businesses with a team. */
   personId?: string;
   personName?: string;
+  /** Stage 17: payment status of the visit. */
+  customerId?: string;
+  priceCents?: number;
+  owedCents?: number;
+  depositDue?: boolean;
+  payments?: { id: string; kind: "balance" | "deposit" | "package"; method: "link" | "cash" | "bank_transfer" | "pos" | "package"; status: "pending" | "paid"; amountCents: number; sent: boolean; reference?: string; documentNumber?: string; documentUrl?: string; documentFailed?: boolean }[];
 }
 
 const H = (h: number, m = 0) => h * 60 + m;

@@ -10,6 +10,7 @@ const ITEMS = [
   { href: "/settings/hours", key: "hours" },
   { href: "/settings/team", key: "team" },
   { href: "/settings/booking", key: "booking" },
+  { href: "/settings/payments", key: "payments" },
   { href: "/settings/billing", key: "billing" },
   { href: "/settings/account", key: "account" },
 ] as const;
@@ -19,8 +20,8 @@ export function SettingsNav() {
   const t = useTranslations("settings.nav");
   const path = usePathname();
   return (
-    <nav aria-label={t("label")} className="-mx-1 overflow-x-auto">
-      <ul className="flex gap-1 border-b px-1">
+    <nav aria-label={t("label")}>
+      <ul className="grid grid-cols-3 gap-1.5 rounded-xl border bg-card p-1.5 min-[420px]:grid-cols-4 sm:flex sm:flex-wrap">
         {ITEMS.map((i) => {
           const active = path === i.href;
           return (
@@ -29,8 +30,8 @@ export function SettingsNav() {
                 href={i.href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "-mb-px inline-flex min-h-11 items-center border-b-2 px-3 text-sm font-medium whitespace-nowrap transition-colors",
-                  active ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground",
+                  "flex min-h-11 items-center justify-center rounded-md px-2 text-center text-sm leading-tight font-medium transition-colors sm:px-4",
+                  active ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
                 )}
               >
                 {t(i.key)}

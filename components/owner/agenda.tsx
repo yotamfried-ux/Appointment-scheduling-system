@@ -10,6 +10,7 @@ import { DaySchedule } from "@/components/lab/dashboard/day-schedule";
 import { StatStrip } from "@/components/lab/dashboard/stat-strip";
 import { ManualDialog } from "@/components/owner/manual-dialog";
 import { MoveDialog } from "@/components/owner/move-dialog";
+import { PaymentDialog } from "@/components/owner/payment-dialog";
 import { OfferDialog } from "@/components/owner/offer-dialog";
 import { UndeliveredBanner } from "@/components/owner/undelivered-banner";
 import { WaitlistPanel, type WaitlistEntry } from "@/components/owner/waitlist-panel";
@@ -90,6 +91,7 @@ export function OwnerAgenda() {
   const [confirming, setConfirming] = useState<string | null>(null);
   const [dialog, setDialog] = useState<{ open: boolean; time: string; date?: string }>({ open: false, time: "" });
   const [offering, setOffering] = useState<WaitlistEntry | null>(null);
+  const [paying, setPaying] = useState<string | null>(null);
   const [moving, setMoving] = useState<LabAppointment | null>(null);
   const [selectedAppt, setSelectedAppt] = useState<LabAppointment | null>(null);
   const [person, setPerson] = useState<string | undefined>(undefined);
@@ -221,19 +223,25 @@ export function OwnerAgenda() {
     ? shownPeople.reduce((sum, p) => sum + gapsIn(appts.filter((a) => a.personId === p.id), p.windows, 30).reduce((s, g) => s + (g.end - g.start), 0), 0)
     : gapsIn(appts, windows, 30).reduce((s, g) => s + (g.end - g.start), 0);
   const isPast = agenda.date < agenda.today;
+  const payingAppt = paying ? appts.find((a) => a.id === paying) : undefined;
   const started = (a: LabAppointment) => isPast || (agenda.now !== null && a.start <= agenda.now);
   const go = (d: string) => setDate(d);
 
+  const payButton = (a: LabAppointment) => {
+    const settled = a.payments?.some((p) => p.kind === "balance" && p.status === "paid");
+    return <Button size="sm" variant={settled ? "ghost" : "outline"} onClick={() => { dismissAllToasts(); setPaying(a.id); }} data-testid={`pay-${a.id}`}>{settled ? "פרטי תשלום" : "תשלום"}</Button>;
+  };
   const rowActions = (a: LabAppointment) => {
     const off = busy.size > 0;
     if (a.status === "completed")
-      return <Button size="sm" variant="ghost" disabled={off} onClick={() => act("noShow", a, [t("agenda.toastNoShow"), "info"])} data-testid={`fix-noshow-${a.id}`}>{t("agenda.fixNoShow")}</Button>;
+      return <>{payButton(a)}<Button size="sm" variant="ghost" disabled={off} onClick={() => act("noShow", a, [t("agenda.toastNoShow"), "info"])} data-testid={`fix-noshow-${a.id}`}>{t("agenda.fixNoShow")}</Button></>;
     if (a.status === "noShow")
       return <Button size="sm" variant="ghost" disabled={off} onClick={() => act("complete", a, [t("agenda.toastCompleted"), "success"])} data-testid={`fix-attended-${a.id}`}>{t("agenda.fixAttended")}</Button>;
     if (a.status !== "confirmed") return null;
     if (started(a))
       return (
         <>
+          {payButton(a)}
           <Button size="sm" variant="ghost" disabled={off} onClick={() => act("complete", a, [t("agenda.toastCompleted"), "success"])} data-testid={`complete-${a.id}`}>{t("agenda.complete")}</Button>
           <Button size="sm" variant="ghost" disabled={off} onClick={() => act("noShow", a, [t("agenda.toastNoShow"), "info"])} data-testid={`noshow-${a.id}`}>{t("agenda.noShow")}</Button>
         </>
@@ -248,6 +256,7 @@ export function OwnerAgenda() {
       );
     return (
       <>
+        {payButton(a)}
         <Button size="sm" variant="ghost" disabled={off} onClick={() => { dismissAllToasts(); setMoving(a); }} data-testid={`move-${a.id}`}>{t("agenda.move")}</Button>
         <Button size="sm" variant="ghost" disabled={off} onClick={() => setConfirming(a.id)} data-testid={`cancel-${a.id}`}>{t("agenda.cancel")}</Button>
       </>
@@ -724,6 +733,8 @@ export function OwnerAgenda() {
           </DialogContent>
         </Dialog>
       ) : null}
+
+      {payingAppt ? <PaymentDialog key={payingAppt.id} a={payingAppt} mode={agenda.payments ?? { connected: false, automatic: false }} onClose={() => setPaying(null)} onChanged={() => void reload()} /> : null}
 
       {moving ? (
         <MoveDialog

@@ -242,7 +242,7 @@ begin
   return jsonb_build_object('id', v.id, 'status', case when p_paid then 'paid' else 'void' end);
 end $$;
 
--- ------------------------------------------------------------------ the state guard, unchanged except for one narrow way back: a deposit that was paid after its hold ended
+-- ------------------------------------------------------------------ the state guard, unchanged except for two narrow doors: a deposit that was paid after its hold ended, and joining two customer cards (which this guard used to refuse whenever the card had an appointment)
 CREATE OR REPLACE FUNCTION private.appointments_guard()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -250,6 +250,7 @@ CREATE OR REPLACE FUNCTION private.appointments_guard()
 AS $function$
 declare v_anon boolean := coalesce(current_setting('app.anonymizing', true), '') = 'on';
         v_move boolean := coalesce(current_setting('app.rescheduling', true), '') = 'on';
+        v_merge boolean := coalesce(current_setting('app.merging_customers', true), '') = 'on';
 begin
   if tg_op = 'INSERT' then
     if not exists (select 1 from public.resources r where r.id = new.resource_id and r.business_id = new.business_id)
@@ -259,14 +260,14 @@ begin
     end if;
     return new;
   end if;
-  if new.business_id <> old.business_id or (not v_move and new.resource_id <> old.resource_id) or new.customer_id <> old.customer_id or (not v_move and new.service_id <> old.service_id)
+  if new.business_id <> old.business_id or (not v_move and new.resource_id <> old.resource_id) or (not v_merge and new.customer_id <> old.customer_id) or (not v_move and new.service_id <> old.service_id)
      or (not v_move and (new.starts_at <> old.starts_at or new.ends_at <> old.ends_at or new.blocked_until <> old.blocked_until or new.rescheduled_count <> old.rescheduled_count))
      or (not v_move and new.resource_chosen <> old.resource_chosen)
      or new.reference <> old.reference
      or (not v_move and (new.service_snapshot <> old.service_snapshot or new.price_cents <> old.price_cents or new.out_of_availability <> old.out_of_availability))
      or new.location <> old.location or new.source <> old.source
      or (not v_anon and (new.intake <> old.intake or new.owner_note is distinct from old.owner_note))
-     or (new.contact_email is distinct from old.contact_email and not (v_anon and new.contact_email is null)) then
+     or (new.contact_email is distinct from old.contact_email and not (v_anon and new.contact_email is null) and not (v_merge and old.contact_email is null)) then
     raise exception 'appointment_immutable' using errcode = 'P0001';
   end if;
   if v_move and new.resource_id <> old.resource_id and not exists (select 1 from public.resources r where r.id = new.resource_id and r.business_id = new.business_id) then
@@ -457,6 +458,73 @@ begin
   return jsonb_build_object('left', g.total_uses - g.used - 1);
 end $$;
 
+-- merging two customer cards keeps their packages
+CREATE OR REPLACE FUNCTION private.merge_customers_impl(p_source_id uuid, p_target_id uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  s public.customers;
+  t public.customers;
+  v_notes text;
+  v_email text;
+  v_appts int;
+  v_waitlist int;
+begin
+  if (select auth.uid()) is null then raise exception 'not_authenticated' using errcode = '28000'; end if;
+
+  select * into s from public.customers where id = p_source_id for update;
+  select * into t from public.customers where id = p_target_id for update;
+
+  if not found or s.id is null or t.id is null then raise exception 'not_found' using errcode = 'P0001'; end if;
+  if s.business_id <> t.business_id then raise exception 'business_mismatch' using errcode = 'P0001'; end if;
+  if not private.is_member(t.business_id, 'staff') then raise exception 'forbidden' using errcode = '42501'; end if;
+
+  if p_source_id is null or p_target_id is null or p_source_id = p_target_id then
+    raise exception 'invalid_merge_targets' using errcode = '23514';
+  end if;
+  if s.anonymized_at is not null or t.anonymized_at is not null then raise exception 'anonymized' using errcode = 'P0001'; end if;
+
+  if t.notes is null then
+    v_notes := s.notes;
+  elsif s.notes is null then
+    v_notes := t.notes;
+  elsif t.notes = s.notes then
+    v_notes := t.notes;
+  else
+    v_notes := t.notes || E'\n' || s.notes;
+  end if;
+
+  v_email := coalesce(t.email, s.email);
+
+  perform set_config('app.merging_customers', 'on', true);
+  update public.appointments set customer_id = t.id where customer_id = s.id;
+  get diagnostics v_appts = row_count;
+
+  update public.customer_packages set customer_id = t.id where customer_id = s.id; -- before the source row is deleted: prepaid visits must survive a merge
+  update public.waitlist_entries set customer_id = t.id where customer_id = s.id;
+  get diagnostics v_waitlist = row_count;
+
+  update public.customers
+  set notes = v_notes,
+      email = v_email
+  where id = t.id;
+
+  if v_email is not null then
+    update public.appointments
+    set contact_email = v_email
+    where customer_id = t.id and contact_email is null;
+  end if;
+  perform set_config('app.merging_customers', 'off', true);
+
+  delete from public.customers where id = s.id;
+
+  perform private.audit_write(t.business_id, 'customer.merged', 'customer', t.id::text, jsonb_build_object('sourceId', s.id, 'appointmentsMoved', v_appts, 'waitlistMoved', v_waitlist));
+  return jsonb_build_object('ok', true, 'targetId', t.id, 'appointmentsMoved', v_appts);
+end $function$;
+
 -- ------------------------------------------------------------------ support tickets (SUP-01)
 create function private.support_ticket_impl(p_business uuid, p_kind text, p_message text, p_context jsonb) returns uuid language plpgsql security definer set search_path = '' as $$
 declare v uuid;
@@ -532,12 +600,12 @@ create function public.payment_credentials_for(p_business uuid) returns jsonb la
 create function public.payment_connection_tested(p_business uuid, p_provider text, p_ok boolean) returns void language sql security invoker set search_path = '' as $$ select private.payment_connection_tested(p_business, p_provider, p_ok) $$;
 create function public.release_unpaid_deposits(p_now timestamptz) returns int language sql security invoker set search_path = '' as $$ select private.release_unpaid_deposits(p_now) $$;
 create function public.payments_to_check(p_now timestamptz) returns jsonb language sql stable security invoker set search_path = '' as $$ select private.payments_to_check(p_now) $$;
-create function public.deposit_token(p_appointment uuid) returns text language sql stable security invoker set search_path = '' as $$ select public_token from public.appointment_payments where appointment_id = p_appointment and kind = 'deposit' and status = 'pending' limit 1 $$;
+create function public.deposit_open(p_appointment uuid) returns jsonb language sql stable security invoker set search_path = '' as $$ select jsonb_build_object('id', id, 'token', public_token, 'amountCents', amount_cents) from public.appointment_payments where appointment_id = p_appointment and kind = 'deposit' and status = 'pending' limit 1 $$;
 
 -- ------------------------------------------------------------------ who may call what
 do $$
 declare f record; v_user text[] := array['payment_connection_save', 'payment_options_save', 'payment_connection_remove', 'payment_request', 'payment_mark', 'package_sell', 'package_punch', 'support_ticket', 'support_reply', 'admin_support_tickets', 'admin_support_ticket_close'];
-  v_service text[] := array['payment_context', 'payment_session', 'payment_settle', 'payment_document', 'payment_credentials_for', 'payment_connection_tested', 'release_unpaid_deposits', 'payments_to_check', 'deposit_token', 'payment_requests_due', 'payment_sent', 'support_auto_reply', 'support_ticket_json'];
+  v_service text[] := array['payment_context', 'payment_session', 'payment_settle', 'payment_document', 'payment_credentials_for', 'payment_connection_tested', 'release_unpaid_deposits', 'payments_to_check', 'deposit_open', 'payment_requests_due', 'payment_sent', 'support_auto_reply', 'support_ticket_json'];
   v_internal text[] := array['appointment_balance', 'payment_request_core', 'payment_effects', 'deposit_guard', 'deposit_request'];
 begin
   for f in select p.oid::regprocedure as sig, regexp_replace(p.proname, '_impl$', '') as base from pg_proc p join pg_namespace n on n.oid = p.pronamespace

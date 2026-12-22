@@ -8,6 +8,7 @@ import { TimeRibbon } from "@/components/brand/time-ribbon";
 import { openWindows } from "@/lib/ribbon";
 import { useHoldTimer } from "@/components/lab/booking/use-hold-timer";
 import { WeekPicker } from "@/components/lab/booking/week-picker";
+import { DepositCall } from "@/components/payments/deposit-call";
 import { ChoiceCard } from "@/components/patterns/choice-card";
 import { FormField } from "@/components/patterns/form-field";
 import { formatModalityLabel, ModalityBadge } from "@/components/patterns/modality-badge";
@@ -685,9 +686,9 @@ function Confirmation({
         <Check className="size-10" strokeWidth={3} />
       </div>
       <h1 ref={headingRef} tabIndex={-1} className="mt-5 text-3xl font-bold tracking-tight outline-none" data-testid="done-title">
-        {pending ? t("done.pendingTitle") : doneTitle}
+        {booking.deposit ? "נשאר רק לשריין" : pending ? t("done.pendingTitle") : doneTitle}
       </h1>
-      <p className="mt-1 text-muted-foreground">{pending ? t(real ? "done.pendingSubtitleReal" : "done.pendingSubtitle") : t(real ? "done.subtitleReal" : "done.subtitle")}</p>
+      <p className="mt-1 text-muted-foreground">{booking.deposit ? "השעה שמורה לכם לחצי שעה, עד שהמקדמה משולמת." : pending ? t(real ? "done.pendingSubtitleReal" : "done.pendingSubtitle") : t(real ? "done.subtitleReal" : "done.subtitle")}</p>
 
       <dl className="mt-6 w-full divide-y rounded-xl border bg-card text-start">
         <div className="flex justify-between gap-4 p-4">
@@ -728,6 +729,7 @@ function Confirmation({
         </div>
       </dl>
 
+      {booking.deposit ? <DepositCall deposit={booking.deposit} /> : null}
       {booking.manageUrl ? <ManageLink path={booking.manageUrl} /> : null}
 
       {mail ? (

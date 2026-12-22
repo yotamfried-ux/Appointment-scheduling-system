@@ -104,6 +104,13 @@ export async function sendPaymentMessage(p: PaymentContext): Promise<boolean> {
   return sent;
 }
 
+/** The deposit link by WhatsApp, right after an online booking. The same link is on the screen and in the e-mail, so a failure here is not an error. */
+export async function sendDepositMessage(appointmentId: string): Promise<void> {
+  const d = await rpc<{ id: string } | null>("deposit_open", { p_appointment: appointmentId }).catch(() => null);
+  const p = d ? await paymentById(d.id).catch(() => null) : null;
+  if (p) await sendPaymentMessage(p).catch(() => false);
+}
+
 /** The provider's document notice (Grow sends it separately). Accepted only for the exact transaction we already confirmed, named by an id the customer never sees. */
 export async function recordDocument(p: PaymentContext, body: unknown): Promise<void> {
   const rows = (Array.isArray(body) ? body : [body]) as Record<string, unknown>[];

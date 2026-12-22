@@ -19,6 +19,7 @@ const connect = async (s: Shop) => {
   await p.saveConnection(s.ctx, { provider: "fake", docKind: "receipt", keys: { apiKey: "SECRET-MERCHANT-KEY" } });
   expect(await p.testConnection(s.ctx)).toEqual({ ok: true, message: undefined });
 };
+const tokenOf = async (appointmentId: string) => (await (await sys()).rpc<{ token: string }>("deposit_open", { p_appointment: appointmentId })).token;
 const rowOf = async (id: string) => (await sql<{ status: string; transaction_ref: string | null; document_number: string | null; amount_cents: number }>("select status, transaction_ref, document_number, amount_cents from public.appointment_payments where id=$1", [id]))[0];
 
 beforeAll(async () => {
@@ -141,7 +142,7 @@ describe("deposit (PAY-06)", () => {
     await p.saveOptions(a.ctx, { sendLink: true, deposit: true, depositNis: 50, autoDocument: true });
     const appt = await online(`${day(3)}T08:00:00Z`);
     expect(appt.status).toBe("pending");
-    const token = await s.rpc<string>("deposit_token", { p_appointment: appt.id });
+    const token = await tokenOf(appt.id);
     const ctx = (await s.paymentByToken(token))!;
     expect(ctx).toMatchObject({ kind: "deposit", amountCents: 5000 });
     await s.openPayment(ctx);
@@ -153,7 +154,7 @@ describe("deposit (PAY-06)", () => {
   it("a deposit does not skip the owner's approval", async () => {
     const s = await sys();
     const appt = await online(`${day(3)}T09:00:00Z`, "pending");
-    const ctx = (await s.paymentByToken(await s.rpc<string>("deposit_token", { p_appointment: appt.id })))!;
+    const ctx = (await s.paymentByToken(await tokenOf(appt.id)))!;
     await s.openPayment(ctx);
     await fake(ctx.id, 5000);
     await s.verifyPayment((await s.paymentById(ctx.id))!);
@@ -164,7 +165,7 @@ describe("deposit (PAY-06)", () => {
   it("unpaid: the time is free again; paid late: it returns only if nobody took it", async () => {
     const s = await sys();
     const [x, y] = [await online(`${day(3)}T10:00:00Z`), await online(`${day(3)}T11:00:00Z`)];
-    const pays = await Promise.all([x, y].map(async (z) => (await s.paymentByToken(await s.rpc<string>("deposit_token", { p_appointment: z.id })))!));
+    const pays = await Promise.all([x, y].map(async (z) => (await s.paymentByToken(await tokenOf(z.id)))!));
     for (const q of pays) await s.openPayment(q);
     expect(await s.rpc<number>("release_unpaid_deposits", { p_now: new Date().toISOString() })).toBe(0);
     expect(await s.rpc<number>("release_unpaid_deposits", { p_now: late() })).toBe(2);
@@ -197,6 +198,10 @@ describe("packages (PAY-07)", () => {
     const r = await Promise.allSettled(visits.map((v) => p.punchPackage(a.ctx, g.id, v)));
     expect(r.filter((x) => x.status === "fulfilled")).toHaveLength(2);
     expect((await p.customerPackages(a.ctx, c))[0].used).toBe(2);
+    const twin = await customer(a, "רוני כפול", "+972502223334");
+    expect((await a.ctx.supabase.rpc("merge_customers", { p_source_id: c, p_target_id: twin })).error).toBeNull();
+    expect((await sql<{ customer_id: string }>("select customer_id from public.appointments where id=$1", [visits[0]]))[0].customer_id).toBe(twin);
+    expect(await p.customerPackages(a.ctx, twin)).toHaveLength(1); // a merge must not throw prepaid visits away
     await expect(p.punchPackage(b.ctx, g.id, visits[0])).rejects.toMatchObject({ code: "FORBIDDEN" });
   });
 });

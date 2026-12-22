@@ -11,6 +11,7 @@ import { normalizePhone } from "@/lib/phone";
 import { addDaysIso } from "@/modules/availability/slots";
 import { insideHours, teamWindowsForDate } from "@/modules/availability/team";
 import { loadServiceStaff, loadTeamCalendar } from "@/modules/team/repo";
+import { whatsappReady } from "@/modules/payments/whatsapp";
 import type { BusinessKindId } from "@/modules/tenancy/business-kind";
 import { systemClock, zonedParts, zonedTimeToUtc } from "@/platform/clock";
 
@@ -53,7 +54,8 @@ const hhmmToMinutes = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice
 const statusOf = (s: string): z.infer<typeof C.OwnerStatus> =>
   s === "cancellation_requested" ? "cancellationRequested" : s === "no_show" ? "noShow" : s.startsWith("cancelled") ? "cancelled" : (s as "confirmed" | "pending" | "completed");
 
-const COLUMNS = "id, status, location, starts_at, ends_at, source, out_of_availability, owner_note, resource_id, service_snapshot, customers(full_name, phone)";
+const COLUMNS =
+  "id, status, location, starts_at, ends_at, source, out_of_availability, owner_note, resource_id, service_snapshot, customer_id, price_cents, deposit_due_at, deposit_paid_at, customers(full_name, phone), appointment_payments(id, kind, method, status, amount_cents, sent_at, transaction_ref, document_number, document_url, document_status)";
 
 interface WaitlistRow {
   id: string;
@@ -78,6 +80,36 @@ interface Row {
   resource_id: string;
   service_snapshot: { name: string };
   customers: { full_name: string; phone: string } | null;
+  customer_id?: string;
+  price_cents?: number;
+  deposit_due_at?: string | null;
+  deposit_paid_at?: string | null;
+  appointment_payments?: { id: string; kind: "balance" | "deposit" | "package"; method: "link" | "cash" | "bank_transfer" | "pos" | "package"; status: "pending" | "paid" | "void"; amount_cents: number; sent_at: string | null; transaction_ref: string | null; document_number: string | null; document_url: string | null; document_status: string }[];
+}
+
+/** The payment side of one agenda row (spec §6): status, reference and document link, nothing more. */
+export function moneyOf(r: Pick<Row, "customer_id" | "price_cents" | "deposit_due_at" | "deposit_paid_at" | "status" | "appointment_payments">) {
+  const live = (r.appointment_payments ?? []).filter((p) => p.status !== "void");
+  const paid = live.filter((p) => p.status === "paid");
+  const settled = paid.some((p) => p.kind === "balance");
+  return {
+    ...(r.customer_id ? { customerId: r.customer_id } : {}),
+    priceCents: r.price_cents ?? 0,
+    owedCents: settled ? 0 : Math.max((r.price_cents ?? 0) - paid.reduce((n, p) => n + p.amount_cents, 0), 0),
+    depositDue: r.status === "pending" && Boolean(r.deposit_due_at) && !r.deposit_paid_at,
+    payments: live.map((p) => ({
+      id: p.id,
+      kind: p.kind,
+      method: p.method,
+      status: p.status as "pending" | "paid",
+      amountCents: p.amount_cents,
+      sent: Boolean(p.sent_at),
+      ...(p.transaction_ref ? { reference: p.transaction_ref } : {}),
+      ...(p.document_number ? { documentNumber: p.document_number } : {}),
+      ...(p.document_url ? { documentUrl: p.document_url } : {}),
+      ...(p.document_status === "failed" ? { documentFailed: true } : {}),
+    })),
+  };
 }
 
 interface FailureRow {
@@ -110,7 +142,8 @@ export async function agenda(
     .gte("starts_at", from.toISOString())
     .lt("starts_at", to.toISOString());
 
-  const [appts, cal, svcs, svcStaff, inbox, dead, wl, version, billing] = await Promise.all([
+  const [pay, appts, cal, svcs, svcStaff, inbox, dead, wl, version, billing] = await Promise.all([
+    ctx.supabase.from("payment_connections").select("status").eq("business_id", ctx.business.id).maybeSingle(),
     (personId ? dayQuery.eq("resource_id", personId) : dayQuery).order("starts_at").limit(validRange ? 1500 : 300),
     loadTeamCalendar(ctx.supabase, ctx.business.id),
     ctx.supabase.from("services").select("id, name, duration_minutes, locations").eq("business_id", ctx.business.id).eq("active", true).eq("capacity", 1).order("position"),
@@ -186,6 +219,7 @@ export async function agenda(
     manual: r.source === "manual",
     outOfHours: r.out_of_availability,
     ...(r.owner_note ? { note: r.owner_note } : {}),
+    ...moneyOf(r),
   });
   const allDtos = (appts.data as unknown as Row[]).map(dto);
   const dayAppointments = allDtos.filter((a) => a.date === date);
@@ -237,6 +271,7 @@ export async function agenda(
     }),
     settings: { waitlistEnabled: ctx.business.waitlist_enabled, waitlistAutoOffer: ctx.business.waitlist_auto_offer },
     billing: { state: billing.state, features: billing.features },
+    payments: { connected: (pay.data as { status?: string } | null)?.status === "ok", automatic: whatsappReady("balance") },
     version,
     services: (svcs.data ?? []).map((s) => ({
       id: s.id as string,

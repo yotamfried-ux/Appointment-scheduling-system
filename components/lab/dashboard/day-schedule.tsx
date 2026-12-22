@@ -2,6 +2,7 @@
 
 import { Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { PaymentChip } from "@/components/owner/payment-dialog";
 import { ModalityBadge } from "@/components/patterns/modality-badge";
 import { StatusBadge, type AppointmentStatus } from "@/components/patterns/status-badge";
 import { Button } from "@/components/ui/button";
@@ -113,6 +114,7 @@ export function DaySchedule({
                   {a.outOfHours ? <> · <span className="font-medium text-foreground underline decoration-dotted underline-offset-4">{t("owner.agenda.outOfHoursTag")}</span></> : null}
                   {a.note ? <> · {a.note}</> : null}
                 </p>
+                {a.payments?.length || a.depositDue ? <p className="text-sm"><PaymentChip a={a} /></p> : null}
               </div>
               <StatusBadge status={STATUS_MAP[a.status].badge} label={t(`status.${STATUS_MAP[a.status].key}`)} />
               {renderActions?.(a) ? <div className="col-span-3 flex flex-wrap gap-2 ps-[calc(4.25rem+1rem)] lg:col-span-1 lg:ps-0">{renderActions(a)}</div> : null}
