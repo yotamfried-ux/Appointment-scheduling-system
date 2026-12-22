@@ -41,7 +41,7 @@ export function AppShell({
             {isAdmin ? (
               <Link
                 href="/admin"
-                className="inline-flex items-center gap-1.5 rounded-md border border-primary/40 bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary transition-colors hover:bg-primary/20"
+                className="hidden items-center gap-1.5 rounded-md border border-primary/40 sm:inline-flex bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary transition-colors hover:bg-primary/20"
                 data-testid="nav-platform-admin"
               >
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />

@@ -32,10 +32,10 @@ export interface CheckoutRequest {
   externalCustomerId?: string | null;
 }
 
-export type CheckoutResult = { kind: "redirect"; url: string } | { kind: "manual"; message: string };
+export type CheckoutResult = { kind: "redirect"; url: string } | { kind: "manual"; message: string } | { kind: "changed"; message: string };
 
 export interface BillingPort {
-  readonly name: "fake" | "manual";
+  readonly name: "fake" | "manual" | "sumit";
   createCheckout(req: CheckoutRequest): Promise<CheckoutResult>;
   /** Where the owner updates the card / cancels / sees invoices; null when the provider has no such page. */
   createPortal(req: { businessId: string; returnUrl: string; externalCustomerId?: string | null }): Promise<{ url: string } | null>;

@@ -19,4 +19,6 @@ export const NormalizedEventSchema = z.object({
     .strict(),
 });
 
+export const ConfirmBody = z.object({ charge: z.uuid(), payment: z.string().regex(/^\d{1,18}$/).optional() }).strict();
+export const RenewalBody = z.object({ renew: z.boolean() }).strict();
 export const CheckoutRequestBody = z.object({ planId: z.string().regex(/^[a-z][a-z0-9_]{1,30}$/) }).strict();

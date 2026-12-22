@@ -20,6 +20,8 @@ export function BillingPanel({ initial, timezone }: { initial: BillingView; time
   const [b, setB] = useState(initial);
   const [busy, setBusy] = useState<string | null>(null);
   const [manual, setManual] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [leaving, setLeaving] = useState(false);
   // BIL-04: coming back from the payment page proves nothing. We wait for the webhook to change the state, and say so.
   const [waiting, setWaiting] = useState<"processing" | "late" | null>(returned ? "processing" : null);
   const baseline = useRef(signature(initial));
@@ -30,15 +32,19 @@ export function BillingPanel({ initial, timezone }: { initial: BillingView; time
     if (res.ok) setB((await res.json()) as BillingView);
   }, [router]);
 
+  const params = useSearchParams();
+  const charge = params.get("charge");
+  const payment = params.get("OG-PaymentID");
   useEffect(() => {
     if (waiting !== "processing") return;
     const started = Date.now();
     const timer = setInterval(async () => {
+      if (charge) await fetch("/api/owner/billing/confirm", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ charge, ...(payment && /^\d+$/.test(payment) ? { payment } : {}) }) }).catch(() => undefined);
       await reload();
       if (Date.now() - started > 60_000) setWaiting("late");
     }, 2000);
     return () => clearInterval(timer);
-  }, [waiting, reload]);
+  }, [waiting, reload, charge, payment]);
   useEffect(() => {
     if (waiting === "processing" && signature(b) !== baseline.current) {
       setWaiting(null);
@@ -56,9 +62,12 @@ export function BillingPanel({ initial, timezone }: { initial: BillingView; time
     if (busy) return;
     setBusy(planId);
     try {
-      const r = (await post("/api/owner/billing/checkout", { planId })) as { kind: "redirect"; url: string } | { kind: "manual"; message: string };
+      const r = (await post("/api/owner/billing/checkout", { planId })) as { kind: "redirect"; url: string } | { kind: "manual" | "changed"; message: string };
       if (r.kind === "redirect") window.location.assign(r.url);
-      else setManual(r.message);
+      else if (r.kind === "changed") {
+        setNotice(r.message);
+        await reload();
+      } else setManual(r.message);
     } catch {
       toast(t("checkoutError"), { variant: "warning" });
     } finally {
@@ -77,6 +86,22 @@ export function BillingPanel({ initial, timezone }: { initial: BillingView; time
       setBusy(null);
     }
   }
+
+  async function renewal(renew: boolean) {
+    if (busy) return;
+    setBusy("renewal");
+    try {
+      setB((await post("/api/owner/billing/renewal", { renew })) as BillingView);
+      setLeaving(false);
+      toast(renew ? "המנוי ממשיך כרגיל." : "המנוי בוטל. הוא ממשיך לעבוד עד סוף התקופה ששולמה.", { variant: "success" });
+    } catch {
+      toast("הפעולה לא הצליחה. נסו שוב.", { variant: "warning" });
+    } finally {
+      setBusy(null);
+    }
+  }
+  const own = b.provider === "sumit" && b.canManage;
+  const running = own && b.status === "canceled" && b.state !== "degraded";
 
   const limit = b.limits.maxServices;
   const over = limit !== null && b.usage.services > limit;
@@ -110,10 +135,29 @@ export function BillingPanel({ initial, timezone }: { initial: BillingView; time
           <p className="font-semibold tabular-nums" data-testid="billing-usage">{limit === null ? t("servicesUnlimited", { used: b.usage.services }) : t("servicesOf", { used: b.usage.services, limit })}</p>
           {over ? <p className="text-warning-soft-foreground" role="note" data-testid="billing-over">{t("overQuota")}</p> : null}
         </div>
-        {b.canManage && b.providerName !== "manual" && b.status !== "trialing" ? (
+        {b.canManage && b.providerName === "fake" && b.status !== "trialing" ? (
           <div><Button variant="outline" disabled={busy !== null} onClick={portal} data-testid="billing-portal">{t("portal")}</Button></div>
         ) : null}
+        {b.nextPlanId ? <p className="text-sm" data-testid="billing-next">בחיוב הבא תעברו לחבילת {b.plans.find((p) => p.id === b.nextPlanId)?.name}.</p> : null}
+        {own && (b.status === "active" || b.status === "past_due") ? (
+          leaving ? (
+            <div role="group" aria-label="ביטול המנוי" className="grid gap-3 rounded-lg bg-muted p-4 text-sm">
+              <p>{b.status === "active" && b.currentPeriodEnd ? <>המנוי ימשיך לעבוד עד {day(b.currentPeriodEnd, timezone)} ולא יחויב שוב.</> : "המנוי ייפסק ולא יחויב שוב."} הנתונים והתורים הקיימים נשמרים.</p>
+              <div className="flex flex-wrap gap-2">
+                <Button variant="destructive" className="h-11" disabled={busy !== null} onClick={() => renewal(false)} data-testid="billing-cancel-yes">ביטול המנוי</Button>
+                <Button variant="outline" className="h-11" onClick={() => setLeaving(false)}>נשארים</Button>
+              </div>
+            </div>
+          ) : (
+            <div className="flex flex-wrap gap-2">
+              <Button variant={b.status === "past_due" ? "default" : "outline"} className="h-11" disabled={busy !== null} onClick={() => choose(b.planId)} data-testid="billing-card">{b.status === "past_due" ? "תשלום בכרטיס אחר" : "החלפת כרטיס ותשלום החודש הבא"}</Button>
+              <Button variant="ghost" className="h-11 text-muted-foreground" onClick={() => setLeaving(true)} data-testid="billing-cancel">ביטול המנוי</Button>
+            </div>
+          )
+        ) : null}
+        {running ? <div><Button className="h-11" disabled={busy !== null} onClick={() => renewal(true)} data-testid="billing-resume">ביטול הביטול, להמשיך במנוי</Button></div> : null}
       </section>
+      <p role="status" className="rounded-lg border bg-card p-4 text-sm font-medium empty:hidden" data-testid="billing-notice">{notice}</p>
 
       {b.providerName === "manual" || manual ? (
         <p className="rounded-lg border bg-card p-4 text-sm" data-testid="billing-manual"><span className="font-semibold">{t("manualTitle")}. </span>{manual ?? t("manualDesc")}</p>
@@ -136,17 +180,32 @@ export function BillingPanel({ initial, timezone }: { initial: BillingView; time
                   <li className={p.features.waitlist ? "" : "text-muted-foreground line-through"}>{t("feature.waitlist")}</li>
                   <li className={p.features.export ? "" : "text-muted-foreground line-through"}>{t("feature.export")}</li>
                 </ul>
-                {isCurrent ? (
+                {isCurrent && !(b.status === "trialing" && b.providerName === "sumit") ? (
                   <Button variant="outline" disabled>{t("thisPlan")}</Button>
-                ) : b.canManage ? (
-                  <Button variant={upgrade ? "default" : "outline"} disabled={busy !== null} onClick={() => choose(p.id)} data-testid={`choose-${p.id}`}>{upgrade ? t("chooseUpgrade") : t("chooseDowngrade")}</Button>
+                ) : b.canManage && !running ? (
+                  <Button variant={upgrade ? "default" : "outline"} disabled={busy !== null} onClick={() => choose(p.id)} data-testid={`choose-${p.id}`}>{b.status === "trialing" || b.state === "degraded" ? "הפעלת המנוי" : upgrade ? t("chooseUpgrade") : t("chooseDowngrade")}</Button>
                 ) : null}
               </li>
             );
           })}
         </ul>
+        {b.providerName === "sumit" ? <p className="text-sm text-muted-foreground">התשלום בכרטיס אשראי בדף מאובטח של SUMIT, ומתחדש כל חודש עד לביטול. המחירים כוללים מע״מ. הכרטיס נשמר אצל SUMIT ולא בתורי. מה שנשאר מתקופת הניסיון לא אובד: החודש ששולם מתחיל אחריה.</p> : null}
         {!b.canManage ? <p className="text-sm text-muted-foreground">{t("managerOnly")}</p> : null}
       </section>
+
+      {b.charges.length ? (
+        <section aria-labelledby="invoices" className="grid gap-3">
+          <h2 id="invoices" className="text-lg font-semibold">חשבוניות</h2>
+          <ul className="divide-y rounded-lg border bg-card text-sm" data-testid="billing-invoices">
+            {b.charges.map((c) => (
+              <li key={c.id} className="flex min-h-12 flex-wrap items-center justify-between gap-3 px-4 py-2">
+                <span><bdi>{day(c.paidAt, timezone)}</bdi> · <bdi>₪{c.amountCents / 100}</bdi></span>
+                {c.documentUrl ? <a href={c.documentUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center font-medium text-primary underline underline-offset-4">חשבונית {c.documentNumber}</a> : <span className="text-muted-foreground">{c.documentNumber ? `חשבונית ${c.documentNumber}` : "החשבונית נשלחה במייל"}</span>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
     </div>
   );
 }
