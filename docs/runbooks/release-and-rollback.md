@@ -13,16 +13,15 @@ If a step fails before the traffic step, visitors stay on the previous revision.
 Changes to `docs/**` and `*.md` alone do not release. By hand: Actions → Deploy → Run workflow on `main` (`force` releases a commit that is already live).
 
 ## 2. One-time setup (owner)
-1. GitHub → Settings → Billing: Actions must be allowed to run for this repository (blocked by a budget on 2026-12-22).
-2. In [Cloud Shell](https://shell.cloud.google.com), as an owner of both Google projects:
+1. In [Cloud Shell](https://shell.cloud.google.com), as an owner of both Google projects:
    ```bash
    git clone https://github.com/yotamfried-ux/Appointment-scheduling-system && cd Appointment-scheduling-system
    bash scripts/ops/setup-github-deploy.sh
    ```
    It shows what it will create and asks before doing it. It asks once for the address of the database as the role that owns the tables; that value goes straight to Secret Manager.
-3. Add the two names it prints as repository secrets: `GCP_WIF_PROVIDER`, `GCP_DEPLOYER_SA`. They are not keys: Google accepts them only from `deploy.yml` on `main` of this repository.
-4. Keep a copy of `PAYMENTS_ENCRYPTION_KEY` (Secret Manager) in a safe place. Losing it means every business connects its payment provider again.
-5. `gcloud builds triggers list --project tori-appointments-d2r` should be empty. A trigger on `cloudbuild.yaml` would be a second, unchecked way to deploy.
+2. Add the two names it prints as repository secrets: `GCP_WIF_PROVIDER`, `GCP_DEPLOYER_SA`. They are not keys: Google accepts them only from `deploy.yml` on `main` of this repository.
+3. Keep a copy of `PAYMENTS_ENCRYPTION_KEY` (Secret Manager) in a safe place. Losing it means every business connects its payment provider again.
+4. `gcloud builds triggers list --project tori-appointments-d2r` should be empty. A trigger on `cloudbuild.yaml` would be a second, unchecked way to deploy.
 
 **NOT TESTED against Google Cloud**: the workflow and the setup script were written and rehearsed without cloud access (image, migrations and live checks ran locally; the setup ran against a recording stand-in for `gcloud`).
 

@@ -76,7 +76,7 @@ Optional (stage 17, added in code 2026-12-22, **not yet set in Cloud Run**; neit
 ## 6. Unresolved Questions / Limitations
 
 - Stage 17 (payments): migrations `20261222000000`, `20261222010000`, `20261222020000` and `20261222030000` are applied by the first run of `deploy.yml`, before the new revision.
-- `deploy.yml` never ran: GitHub Actions is blocked by a budget and the Google identity for it does not exist yet (`scripts/ops/setup-github-deploy.sh`).
+- `deploy.yml` never ran: the Google identity for it does not exist yet (`scripts/ops/setup-github-deploy.sh`).
 - The Cloud Run jobs `pg-migrator`, `auth-migrator` and `tori-schema-sync` were not inspected; if one reads `supabase/migrations`, that folder is now `db/migrations`. `deploy.yml` replaces them.
 - Cloud Scheduler: whether the jobs in `docs/runbooks/jobs.md` exist, `payments` included, was not verified from the repository.
 - External services called by the app when a business connects them: SUMIT, Grow, Morning, iCount; Meta WhatsApp when configured. None tested with a live account.

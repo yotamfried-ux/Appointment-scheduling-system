@@ -25,4 +25,4 @@ Task type: infrastructure · Class: release + security_sensitive · מקור: ב
 | כל חבילת הדפדפן הישנה, על PostgreSQL ושרת התחברות מדומה | `tests/e2e` |
 
 ## לא נבדק מכאן
-הריצה הראשונה מול Google Cloud: אין לסשן גישה לענן, ו-GitHub Actions חסום בתקציב. ראיות: `docs/evidence/stage-19.md`.
+הריצה הראשונה מול Google Cloud: אין לסשן גישה לענן. ראיות: `docs/evidence/stage-19.md`.

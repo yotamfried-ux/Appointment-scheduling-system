@@ -11,7 +11,7 @@ Run last, with the production values in the environment: `APP_ENV=production npm
 | # | Item | Why it is a blocker | Who |
 |---|---|---|---|
 | A1 | **Backups of `d2r-shared-pg`**: automatic backups and point-in-time recovery on, one rehearsed restore of `tori_db` (`docs/runbooks/restore.md`) | nothing brings lost data back without it (OPS-07) | you (cost) |
-| A2 | **Release pipeline**: Actions budget, `scripts/ops/setup-github-deploy.sh`, two repository secrets (`docs/runbooks/release-and-rollback.md` §2); domain attached | nothing new reaches the live system without it | you |
+| A2 | **Release pipeline**: `scripts/ops/setup-github-deploy.sh`, two repository secrets (`docs/runbooks/release-and-rollback.md` §2); domain attached | nothing new reaches the live system without it | you |
 | A3 | **Cloud Scheduler jobs** exist with the frequencies of `docs/runbooks/jobs.md`, `payments` included | reminders, waitlist offers, deposits and renewals depend on it | you |
 | A4 | **Resend:** verified sending domain with SPF, DKIM and DMARC (start `p=none`, move to `quarantine`/`reject` after a clean week), keys and webhook (`email.bounced`, `email.complained` → `/api/webhooks/resend`) | without it mail lands in spam or is refused | you (needs the domain) |
 | A5 | **Secrets** in the host: `CLOUD_SQL_DATABASE_URL`, `SERVICE_DATABASE_URL`, `PAYMENTS_ENCRYPTION_KEY`, `BOOKING_TOKEN_SECRET` (≥32 random), `CRON_SECRET`, `RESEND_API_KEY`, `EMAIL_FROM`, `RESEND_WEBHOOK_SECRET`, `NOTIFICATIONS_PEPPER`, `APP_URL`, `NEXT_PUBLIC_SITE_URL`; **none** of the `ALLOW_TEST_*` switches | `check:env` enforces | you |

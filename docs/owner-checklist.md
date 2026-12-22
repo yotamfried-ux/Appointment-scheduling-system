@@ -14,7 +14,6 @@
 
 | # | פעולה | היכן | למה |
 |---|---|---|---|
-| 1 | העלאת מגבלת ההוצאה של GitHub Actions | GitHub → Billing | בלעדיה הבדיקות והפריסה לא מתחילות |
 | 2 | הקמה חד-פעמית של הפריסה: סקריפט אחד ב-Cloud Shell ושני ערכים ב-GitHub. אחר כך כל מיזוג ל-`main` מגבה, מעדכן את המסד ופורס לבד | `docs/runbooks/release-and-rollback.md` §2 | בלעדיה דבר לא מגיע לענן |
 | 2א | משימת `payments` ב-Cloud Scheduler | `docs/runbooks/jobs.md` §2 | פיקדונות שלא שולמו וחידושי מנוי |
 | 2ב | ניתוק Vercel מהמאגר (Project → Settings → Git), מחיקת משתני `SUPABASE_*` מ-Cloud Run ומ-Secret Manager, ומחיקת פרויקט Supabase הישן אחרי שווידאת שאין בו מידע שחסר | בלוחות הבקרה | הקוד כבר לא משתמש בהם |
