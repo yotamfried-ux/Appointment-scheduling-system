@@ -2,8 +2,8 @@
 // and prompts end customers to accept the updated terms/privacy once per browser.
 // Written from verified system behavior and reconciled against Calmark-grade Israeli SaaS standards; see docs/legal/open-decisions.md & LEGAL_HARDENING_MASTER_SPEC_2026-11.md.
 export const LEGAL = {
-  terms: { version: "2026-11-14", effective: "14.11.2026" },
-  privacy: { version: "2026-11-14", effective: "14.11.2026" },
+  terms: { version: "2026-12-22", effective: "22.12.2026" },
+  privacy: { version: "2026-12-22", effective: "22.12.2026" },
   cookies: { version: "2026-11-14", effective: "14.11.2026" },
   accessibility: { version: "2026-11-14", effective: "14.11.2026", lastReview: "14.11.2026" },
   /** The operator behind the service ("תורים" brand). Business registration details are added once tax registration is active (docs/legal/open-decisions.md G-01). */

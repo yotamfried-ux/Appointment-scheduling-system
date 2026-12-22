@@ -475,6 +475,7 @@ export async function runProductionMonitor(options: MonitorOptions = {}): Promis
       { job: "outbox", lastOk: new Date(Date.now() - 3600_000).toISOString(), ageMinutes: 60, failed24h: 3, stale: true },
       { job: "reminders", lastOk: new Date().toISOString(), ageMinutes: 5, failed24h: 0, stale: false },
       { job: "waitlist", lastOk: new Date().toISOString(), ageMinutes: 2, failed24h: 0, stale: false },
+      { job: "payments", lastOk: new Date().toISOString(), ageMinutes: 2, failed24h: 0, stale: false },
       { job: "maintenance", lastOk: new Date().toISOString(), ageMinutes: 120, failed24h: 0, stale: false },
     ];
     failingComponents.push("cron:outbox");

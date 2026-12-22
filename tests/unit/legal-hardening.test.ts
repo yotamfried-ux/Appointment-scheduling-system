@@ -18,8 +18,8 @@ describe("legal hardening invariants (PR #80 / LR-01..LR-18)", () => {
     expect(LEGAL.privacy.version).toMatch(versionPattern);
     expect(LEGAL.cookies.version).toMatch(versionPattern);
     expect(LEGAL.accessibility.version).toMatch(versionPattern);
-    expect(LEGAL.terms.version).toBe("2026-11-14");
-    expect(LEGAL.privacy.version).toBe("2026-11-14");
+    expect(LEGAL.terms.version).toBe("2026-12-22");
+    expect(LEGAL.privacy.version).toBe("2026-12-22");
     expect(ACCEPTED_DOCS).toEqual(["terms", "privacy"]);
   });
 
@@ -45,7 +45,7 @@ describe("legal hardening invariants (PR #80 / LR-01..LR-18)", () => {
     expect(flattenText(A11Y)).toContain("טרם בוצע ביקורת נגישות חיצונית");
   });
 
-  it("PRIVACY covers dual Controller/Processor roles, statutory Section 11 notice, sensitive-data prohibition, EU transfers, accurate retention, and DSAR rights", () => {
+  it("PRIVACY covers dual Controller/Processor roles, statutory Section 11 notice, sensitive-data prohibition, transfers abroad, accurate retention, and DSAR rights", () => {
     const text = flattenText(PRIVACY);
     expect(text).toContain("בעל השליטה במאגר המידע");
     expect(text).toContain("מחזיק ומעבד מידע");
@@ -53,8 +53,11 @@ describe("legal hardening invariants (PR #80 / LR-01..LR-18)", () => {
     expect(text).toContain("חובה או רשות והשלכת אי-מסירה");
     expect(text).toContain("איסור מוחלט על הזנת מידע רפואי");
     expect(text).toContain("סעיף 30א לחוק התקשורת");
-    expect(text).toContain("eu-central-1");
-    expect(text).toContain("fra1");
+    // the hosting that INFRASTRUCTURE.md records, never the retired one
+    expect(text).toContain("Google Cloud");
+    expect(text).toContain("us-central1");
+    expect(text).not.toMatch(/Supabase|Vercel|eu-central-1|fra1/);
+    expect(text).toContain("איננו מקבלים או שומרים פרטי כרטיס אשראי, תעודת זהות, חשבון בנק");
     expect(text).toContain("3 שנים");
     expect(text).toContain("90 יום");
     expect(text).toContain("14 ימים");
@@ -98,6 +101,9 @@ describe("legal hardening invariants (PR #80 / LR-01..LR-18)", () => {
     expect(text).toContain("חוק הגנת הצרכן");
     expect(text).toContain("דיווח על עסק זה");
     expect(text).toContain("איסור התחזות");
+    // spec §2: scheduling software, not a party to the payment
+    expect(text).toContain("אינה ספק שירותי תשלום, אינה מחזיקה או מעבירה כספים, אינה גובה עמלה מהעסקה ואינה צד לה");
+    expect(text).not.toMatch(/Supabase|Vercel|fra1/);
     // Must not guarantee 100% availability
     expect(text).toContain("איננו מתחייבים לזמינות של 100%");
   });
@@ -112,11 +118,10 @@ describe("legal hardening invariants (PR #80 / LR-01..LR-18)", () => {
     expect(he.customers.detail.notesHint).toContain("מידע רפואי");
   });
 
-  it("reconciles docs/legal/* with Frankfurt production, 90-day notification retention, and 2026-11-14 versions (LR-17)", () => {
+  it("reconciles docs/legal/* with the current hosting, 90-day notification retention, and 2026-11-14 versions (LR-17)", () => {
     const processors = readDoc("docs/legal/processors-and-transfers.md");
-    expect(processors).toContain("eu-central-1");
-    expect(processors).toContain("abhadytskhgwkrlmceew");
-    expect(processors).toContain("fra1");
+    for (const name of ["Google Cloud", "us-central1", "Resend", "SUMIT", "Meta WhatsApp Cloud API"]) expect(processors).toContain(name);
+    expect(processors).toMatch(/Supabase.*RETIRED/);
     expect(processors).not.toContain("production region: unknown");
 
     const retention = readDoc("docs/legal/retention-deletion-matrix.md");
