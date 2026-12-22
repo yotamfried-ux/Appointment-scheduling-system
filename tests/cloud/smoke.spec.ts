@@ -117,6 +117,8 @@ test.describe("a customer books, manages and cancels", { tag: "@writes" }, () =>
     await page.getByTestId("continue").click();
     await page.getByLabel("שם מלא").fill(`בדיקת סימולציה ${RUN}`);
     await page.getByLabel("טלפון נייד").fill(`050${RUN}`);
+    await page.getByLabel("אימייל").fill(process.env.CLOUD_CUSTOMER_EMAIL ?? "delivered@resend.dev"); // Resend's own test mailbox
+    await page.getByRole("checkbox", { name: /קראתי ואני מסכים/ }).check(); // no force: a forced click can land on the bar at the bottom
     await page.getByTestId("continue").click();
     const outcome = page.getByTestId("done-title").or(page.getByTestId("form-error"));
     await outcome.first().waitFor({ timeout: 30_000 });

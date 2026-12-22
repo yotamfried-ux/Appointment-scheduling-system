@@ -3,7 +3,7 @@
 The business's own provider takes the money; Tori holds a status, a reference and a link. Refunds, chargebacks and tax documents are handled at the provider.
 
 ## 1. First release (order matters)
-1. The release pipeline backs up the database and applies the three migrations `20261222000000`, `20261222010000` and `20261222020000` **before** the new revision (`release-and-rollback.md`).
+1. The release pipeline backs up the database and applies the migrations `20261222000000`, `20261222010000`, `20261222020000` and `20261222030000` **before** the new revision (`release-and-rollback.md`).
 2. Check: `psql "$ADMIN_URL" -v ON_ERROR_STOP=1 -f db/tests/database/360_payments_isolation.sql` prints `PASS` and leaves nothing behind.
 3. `PAYMENTS_ENCRYPTION_KEY` is created by `scripts/ops/setup-github-deploy.sh`. Keep a copy in a safe place: without it every business has to enter its keys again.
 4. Release (merge to `main`). It stops when a required setting is missing.

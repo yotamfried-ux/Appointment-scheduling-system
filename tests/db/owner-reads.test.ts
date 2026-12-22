@@ -59,6 +59,20 @@ describe("owner reads on real PostgreSQL", () => {
     expect([...new Set(rows.map((r) => r.proname))].sort()).toEqual([...SINGLE_ROW_RPCS].sort());
   });
 
+  it("reads of the tables that grow look membership up once per statement, not once per row", async () => {
+    const slow = await sql<{ t: string }>(`select polrelid::regclass::text as t from pg_policy where polcmd = 'r' and pg_get_expr(polqual, polrelid) like '%is_member%'
+      and polrelid::regclass::text in ('appointments','customers','notification_log','waitlist_entries','waitlist_offers','appointment_payments','customer_packages','audit_log')`);
+    expect(slow).toEqual([]);
+  });
+
+  it("a message meant for the platform's administrators is not shown to the business it is about", async () => {
+    for (const [type, r] of [["owner_trial_ending", "owner"], ["admin_business_registered", "admin"]]) await sql("insert into public.notification_log (business_id, type, recipient, digest_date) values ($1,$2,$3,current_date)", [s.businessId, type, r]);
+    const mine = await s.ctx.db.from("notification_log").select("recipient").eq("business_id", s.businessId);
+    expect(mine.error).toBeNull();
+    expect(mine.data!.map((x: { recipient: string }) => x.recipient)).toEqual(["owner"]);
+    expect((await other.ctx.db.from("notification_log").select("recipient").eq("business_id", s.businessId)).data).toEqual([]);
+  });
+
   it("row level security applies inside a join", async () => {
     const r = await s.ctx.db.from("appointments").select("id, customers(full_name)");
     expect(JSON.stringify(r.data)).not.toContain("לקוח זר");

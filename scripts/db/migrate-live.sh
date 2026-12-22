@@ -19,6 +19,7 @@ declare -A LATER_PROOF=(
   [20261222000000_merchant_payments.sql]="to_regclass('public.payment_connections')"
   [20261222010000_subscription_charges.sql]="to_regclass('public.billing_charges')"
   [20261222020000_report_payments.sql]="(select max(oid::text) from pg_proc where proname = 'owner_payment_report')"
+  [20261222030000_rls_once_per_query_again.sql]="(select max(oid::text) from pg_policy where polname = 'customers_select' and pg_get_expr(polqual, polrelid) like '%my_business_ids%')"
 )
 
 shopt -s nullglob

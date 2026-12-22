@@ -55,7 +55,7 @@ export async function loginAs(page: import("@playwright/test").Page, email: stri
   const seen = sql(`select m.business_id from public.business_members m join public.app_users u on u.id = m.user_id where u.email = '${email.toLowerCase()}' limit 1`);
   if (seen) await page.addInitScript((id) => { try { localStorage.setItem("tori_tutorial_seen", id); } catch { /* storage blocked */ } }, seen);
   await page.goto("/dashboard");
-  await page.waitForURL(/\/(dashboard|onboarding)/);
+  await page.waitForURL(/\/(dashboard|onboarding|legal\/accept)/);
 }
 
 export const fakeIp = () => `10.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}`;

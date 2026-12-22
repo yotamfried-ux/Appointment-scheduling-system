@@ -13,7 +13,7 @@ const run = (mode: string, dir?: string, db = url) => {
   const r = spawnSync("scripts/db/migrate-live.sh", [mode], { encoding: "utf8", env: { ...process.env, DB_URL: db, ...(dir ? { MIGRATIONS_DIR: dir } : {}) } });
   return { code: r.status, out: r.stdout.trim(), err: r.stderr };
 };
-const NEW = ["20261222000000_merchant_payments.sql", "20261222010000_subscription_charges.sql", "20261222020000_report_payments.sql"];
+const NEW = ["20261222000000_merchant_payments.sql", "20261222010000_subscription_charges.sql", "20261222020000_report_payments.sql", "20261222030000_rls_once_per_query_again.sql"];
 const copy = () => {
   const dir = mkdtempSync(join(tmpdir(), "mig-"));
   for (const f of readdirSync("db/migrations")) copyFileSync(join("db/migrations", f), join(dir, f));
@@ -33,7 +33,7 @@ describe("migrations of the live database", () => {
   it("plan names exactly what is missing and changes nothing", () => {
     const r = run("plan");
     expect(r.code, r.err).toBe(0);
-    expect(r.out.split("\n").slice(0, 3)).toEqual(NEW);
+    expect(r.out.split("\n").slice(0, 4)).toEqual(NEW);
     expect(sql("select to_regclass('private.schema_migrations') is null and to_regclass('public.payment_connections') is null")).toBe("t");
   });
 
@@ -41,10 +41,10 @@ describe("migrations of the live database", () => {
     sql("insert into public.app_users (tenant_id, firebase_uid, email) values ('t','keep-me','keep@example.com')");
     const first = run("apply");
     expect(first.code, first.err).toBe(0);
-    expect(first.out.match(/^applying /gm)!.length).toBeGreaterThanOrEqual(3);
+    expect(first.out.match(/^applying /gm)!.length).toBeGreaterThanOrEqual(4);
     expect(sql("select count(*) from public.app_users where firebase_uid = 'keep-me'")).toBe("1");
     expect(sql("select count(*) from private.lint_violations()")).toBe("0");
-    expect(sql(`select string_agg(filename, ',' order by filename) from private.schema_migrations where not baseline`).split(",").slice(0, 3)).toEqual(NEW);
+    expect(sql(`select string_agg(filename, ',' order by filename) from private.schema_migrations where not baseline`).split(",").slice(0, 4)).toEqual(NEW);
     expect(run("apply")).toMatchObject({ code: 0, out: "migrations are up to date" });
     expect(run("plan").out).toBe("");
   });

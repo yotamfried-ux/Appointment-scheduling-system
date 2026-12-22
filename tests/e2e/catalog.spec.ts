@@ -25,6 +25,16 @@ async function signUpAndOnboard(page: Page, email: string, kind = "trainer", nam
 }
 
 
+/** What is typed before React takes over the server-rendered form is reset. The hour fields exist only after React handled "open", so they prove it did. */
+async function formIsLive(page: Page) {
+  await expect(async () => {
+    await page.getByLabel("סוג").selectOption("closed");
+    await page.getByLabel("סוג").selectOption("open");
+    await expect(page.getByLabel("משעה", { exact: true })).toBeVisible({ timeout: 500 });
+  }).toPass();
+  await page.getByLabel("סוג").selectOption("closed");
+}
+
 test.describe("catalog + weekly hours persist (CAT, AVL, ACC-01)", () => {
   test("onboarding writes real services, a default resource and the split-day windows", async ({ page }) => {
     const email = unique("cat1");
@@ -122,6 +132,7 @@ test.describe("catalog + weekly hours persist (CAT, AVL, ACC-01)", () => {
 
     // exceptions: close a whole day and open a special Saturday
     const closedDay = localDate(3);
+    await formIsLive(page);
     await page.getByLabel("תאריך").fill(closedDay);
     await page.getByTestId("add-exception").click();
     await expect(page.getByTestId(`exception-${closedDay}`)).toContainText("סגור כל היום");
@@ -154,6 +165,7 @@ test.describe("catalog + weekly hours persist (CAT, AVL, ACC-01)", () => {
     const date = localDate(sat);
     await page.goto("/settings/hours");
     await expect(page.getByTestId("preview-days")).toBeVisible();
+    await formIsLive(page);
     await page.getByLabel("תאריך").fill(date);
     await page.getByLabel("סוג").selectOption("open");
     await page.getByLabel("משעה", { exact: true }).selectOption("10:00");
