@@ -108,11 +108,20 @@ test("PAY-07: a package is sold and punched", async ({ page, context }) => {
   expect((await sql<{ used: number }>("select used from public.customer_packages where business_id=$1", [s.id]))[0].used).toBe(1);
 });
 
-test("PAY-09: reports show what came in and who has not paid; the visit opens in the calendar and is settled there", async ({ page, context }) => {
+test("PAY-09: no payment figures without a provider; with one, what came in and which visits have no recorded payment; the visit opens in the calendar and is settled there", async ({ page, context }) => {
   const s = await shop(context);
   const ago = (h: number) => new Date(Date.now() - h * 3_600_000);
   const paid = await visit(s, "דנה כהן", ago(6), "completed");
   await page.goto("/reports");
+  await expect(page.getByTestId("kpis")).toBeVisible(); // figures from finished visits are always there
+  await expect(page.getByTestId("payment-summary")).toHaveCount(0);
+  await sql("insert into public.appointment_payments (business_id, appointment_id, kind, method, amount_cents, description, status, paid_at) values ($1,$2,'deposit','cash',100,'טיפול פנים','paid',now())", [s.id, paid.id]);
+  await page.reload();
+  await expect(page.getByTestId("kpis")).toBeVisible();
+  await expect(page.getByTestId("payment-summary")).toHaveCount(0); // a payment marked by hand does not bring them back
+  await sql("delete from public.appointment_payments where business_id=$1", [s.id]);
+  await sql("insert into public.payment_connections (business_id, provider, status) values ($1,'sumit','ok')", [s.id]);
+  await page.reload();
   await expect(page.getByTestId("payments-untracked")).toBeVisible();
   await fits(page, "reports, no payment yet");
   await sql("insert into public.appointment_payments (business_id, appointment_id, kind, method, amount_cents, description, status, paid_at, created_at) values ($1,$2,'balance','cash',25000,'טיפול פנים','paid',now(), now() - interval '3 days')", [s.id, paid.id]);

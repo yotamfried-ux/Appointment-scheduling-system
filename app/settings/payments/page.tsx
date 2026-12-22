@@ -12,7 +12,7 @@ export default async function PaymentsPage() {
   const { ctx, email } = await ownerPage();
   const connection = await loadConnection(ctx);
   return (
-    <SettingsPage email={email} title="הגדרות תשלומים וחשבוניות" description="הלקוחות משלמים ישירות לחשבון שלכם. תורי לא נוגעת בכסף ולא גובה עמלה." wide>
+    <SettingsPage email={email} title="הגדרות תשלומים וחשבוניות" description="לא חובה: היומן עובד במלואו גם בלי ספק. אם תחברו, הלקוחות ישלמו ישירות לחשבון שלכם, ותורי לא נוגעת בכסף ולא גובה עמלה." wide>
       <PaymentsHub initial={connection} canEdit={ctx.role === "owner" || ctx.role === "admin"} automaticWhatsapp={whatsappReady("balance")} keysReady={paymentsEncryptionReady()} allowFake={!isProductionLike()} />
     </SettingsPage>
   );
