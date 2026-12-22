@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
+import { HelpCenter } from "@/components/help/help-center";
 import { cn } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/server";
 import { isPlatformAdmin } from "@/modules/admin/service";
@@ -20,7 +21,7 @@ export async function OwnerNav({ current }: { current: OwnerSection }) {
 
   return (
     <nav aria-label={t("group")} className="border-b bg-card/40">
-      <ul className="mx-auto flex max-w-[88rem] gap-1 px-4 sm:px-6 lg:px-8">
+      <ul className="mx-auto flex max-w-[88rem] gap-0.5 px-2 sm:gap-1 sm:px-6 lg:px-8">
         {ITEMS.map((i) => (
           <li key={i.id}>
             <Link
@@ -28,7 +29,7 @@ export async function OwnerNav({ current }: { current: OwnerSection }) {
               aria-current={i.id === current ? "page" : undefined}
               data-testid={`nav-${i.id}`}
               className={cn(
-                "inline-flex min-h-11 items-center border-b-2 px-3 text-sm font-medium transition-colors",
+                "inline-flex min-h-11 items-center border-b-2 px-2.5 text-sm font-medium sm:px-3 transition-colors",
                 i.id === current ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground",
               )}
             >
@@ -54,6 +55,7 @@ export async function OwnerNav({ current }: { current: OwnerSection }) {
             </Link>
           </li>
         ) : null}
+        <li className="ms-auto"><HelpCenter /></li>
       </ul>
     </nav>
   );

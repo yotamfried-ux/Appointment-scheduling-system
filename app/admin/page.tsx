@@ -65,6 +65,7 @@ export default async function AdminPage() {
 
   return (
     <AppShell email={userEmail} userEmail={userEmail} isPlatformAdmin={true} width={WIDE} nav={<OwnerNav current="admin" />}>
+      <Link href="/admin/support" className="inline-flex min-h-11 items-center rounded-md border bg-card px-4 text-sm font-semibold hover:bg-accent" data-testid="admin-support">פניות ומשוב מבעלי עסקים</Link>
       <AdminDashboardClient
         metrics={metrics}
         businesses={businesses}

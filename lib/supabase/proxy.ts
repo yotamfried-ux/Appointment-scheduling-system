@@ -17,6 +17,7 @@ const PUBLIC_PREFIXES = [
   "/booking",
   "/waitlist",
   "/api/public",
+  "/api/pay", // customers pay without an account; the unguessable token is the key
   "/api/lab",
   "/api/jobs",
   "/api/webhooks",

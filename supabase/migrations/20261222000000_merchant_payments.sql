@@ -565,12 +565,12 @@ create function private.support_ticket_json(p_ticket uuid) returns jsonb languag
 $$;
 create function private.admin_support_tickets_impl() returns jsonb language plpgsql stable security definer set search_path = '' as $$
 begin
-  perform private.platform_admin_check();
+  if not private.is_platform_admin() then raise exception 'forbidden' using errcode = '42501'; end if; -- the same gate as the rest of the admin area
   return coalesce((select jsonb_agg(private.support_ticket_json(t.id) order by t.created_at desc) from (select id, created_at from public.support_tickets order by created_at desc limit 100) t), '[]'::jsonb);
 end $$;
 create function private.admin_support_ticket_close_impl(p_id uuid, p_reply text) returns void language plpgsql security definer set search_path = '' as $$
 begin
-  perform private.platform_admin_check();
+  if not private.is_platform_admin() then raise exception 'forbidden' using errcode = '42501'; end if; -- the same gate as the rest of the admin area
   if nullif(btrim(coalesce(p_reply, '')), '') is not null then insert into public.support_messages (business_id, ticket_id, author, body) select business_id, id, 'team', btrim(p_reply) from public.support_tickets where id = p_id; end if;
   update public.support_tickets set status = 'closed' where id = p_id;
 end $$;

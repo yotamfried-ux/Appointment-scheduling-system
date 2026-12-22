@@ -13,6 +13,7 @@ export interface BusinessSummary {
   name: string;
   kind: string;
   published_at: string | null;
+  created_at?: string;
 }
 
 export async function createBusiness(supabase: SupabaseClient, input: CreateBusinessInput): Promise<Result<BusinessSummary>> {
@@ -51,7 +52,7 @@ export async function createBusiness(supabase: SupabaseClient, input: CreateBusi
 }
 
 export async function listMyBusinesses(supabase: SupabaseClient): Promise<BusinessSummary[]> {
-  const { data } = await supabase.from("businesses").select("id, slug, name, kind, published_at").order("created_at");
+  const { data } = await supabase.from("businesses").select("id, slug, name, kind, published_at, created_at").order("created_at");
   return (data ?? []) as BusinessSummary[];
 }
 

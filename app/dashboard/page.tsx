@@ -5,6 +5,7 @@ import { AppShell, WIDE } from "@/components/app-shell";
 import { PublishButton } from "@/app/dashboard/publish-button";
 import { OwnerAgenda } from "@/components/owner/agenda";
 import { BillingBanner } from "@/components/owner/billing-banner";
+import { FirstRunTutorial } from "@/components/help/tutorial";
 import { DeletionBanner } from "@/components/owner/deletion-banner";
 import { deletionStatus } from "@/modules/account/service";
 import { OwnerNav } from "@/components/owner/owner-nav";
@@ -17,6 +18,9 @@ import { CopyLink } from "@/components/owner/copy-link";
 import { bookingUrl, siteHost } from "@/lib/site";
 import { BUSINESS_KINDS, type BusinessKindId } from "@/modules/tenancy/business-kind";
 import { listMyBusinesses } from "@/modules/tenancy/service";
+
+/** The guided tour opens by itself only right after registration; an existing business finds it behind the "?". */
+const isNew = (createdAt: string | undefined) => Boolean(createdAt) && Date.now() - new Date(createdAt!).getTime() < 2 * 86_400_000;
 
 // Auth is enforced in proxy.ts AND re-checked here (defense in depth, docs/05 §4.2). The agenda itself is fetched from /api/owner (RLS as the signed-in user).
 export default async function DashboardPage() {
@@ -36,6 +40,7 @@ export default async function DashboardPage() {
     { href: "/settings/hours", title: t("settingsHours"), desc: "שעות פתיחה שבועיות, חגים וימים חריגים" },
     { href: "/settings/team", title: ts("team"), desc: "אנשי צוות, שעות עבודה ושיוך שירותים" },
     { href: "/settings/booking", title: ts("booking"), desc: "קישור ההזמנה, תנאי ביטול ומדיניות אי-הגעות" },
+    { href: "/settings/payments", title: ts("payments"), desc: "חיבור הסליקה שלכם, מקדמות וקבלות" },
     { href: "/settings/billing", title: t("settingsBilling"), desc: "סטטוס תקופת הניסיון ומסלול המנוי" },
     { href: "/settings/account", title: ts("account"), desc: "ייצוא נתונים לאקסל וניהול החשבון" },
   ];
@@ -48,6 +53,7 @@ export default async function DashboardPage() {
       width={WIDE}
       nav={<OwnerNav current="calendar" />}
     >
+      {isNew(b.created_at) ? <FirstRunTutorial businessId={b.id} /> : null}
       <DeletionBanner scheduledFor={deletion?.scheduledFor ?? null} timezone={ctx.business.timezone} />
       <BillingBanner billing={billing} timezone={ctx.business.timezone} />
       <PageHeader title={t("welcome", { name: `\u2068${b.name}\u2069` })} />

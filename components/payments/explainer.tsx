@@ -98,7 +98,7 @@ export function Explainer({ scenes, seconds, label, autoPlay = false, onEnd, tes
             const end = scenes[i + 1]?.at ?? seconds;
             const part = Math.min(Math.max((t - s.at) / (end - s.at), 0), 1);
             return (
-              <button key={s.at} type="button" onClick={() => setT(s.at)} aria-label={`מעבר אל: ${s.title}`} aria-current={i === index ? "step" : undefined} className="group flex h-11 items-center" style={{ flexGrow: end - s.at }}>
+              <button key={s.at} type="button" onClick={() => setT(s.at)} aria-label={`מעבר אל: ${s.title}`} aria-current={i === index ? "step" : undefined} className="group flex h-11 min-w-7 items-center" style={{ flexGrow: end - s.at }}>
                 <span className="block h-1.5 w-full overflow-hidden rounded-full bg-white/25 group-hover:bg-white/40">
                   <span className="block h-full rounded-full bg-highlight" style={{ width: `${part * 100}%` }} />
                 </span>

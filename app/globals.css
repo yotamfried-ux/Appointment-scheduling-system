@@ -289,6 +289,10 @@
     box-shadow: 0 0 0 3px color-mix(in oklab, var(--primary) 28%, transparent);
   }
 }
+@keyframes tori-wave {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(-18deg); }
+}
 @keyframes ribbon-in {
   from { opacity: 0; transform: scaleY(0.6); }
   to { opacity: 1; transform: scaleY(1); }
