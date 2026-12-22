@@ -597,7 +597,7 @@ export function BookingFlow({ kind, session: sessionParam, limit, base, initialC
             {service ? (
               <>
                 <p className="truncate font-semibold">{service.name}</p>
-                <p className="truncate text-muted-foreground">
+                <p className="leading-snug text-balance text-muted-foreground">
                   {s.day ? formatDayLabel(s.day, "short") : null}
                   {s.time ? <> · <bdi>{s.time}</bdi></> : null}
                   {s.step === "details" ? <> · {formatModalityLabel(selectedLocation)}</> : null}

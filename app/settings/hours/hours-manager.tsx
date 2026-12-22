@@ -75,7 +75,7 @@ export function HoursManager({
           onAdd={(d) => setHours((h) => addWindow(h, d))}
           onRemove={(d, i) => setHours((h) => removeWindow(h, d, i))}
         />
-        {!valid ? <p role="alert" className="text-sm font-medium text-destructive">{t("hours.errors.invalid")}</p> : null}
+        {!valid && dirty ? <p role="alert" className="text-sm font-medium text-destructive">{t("hours.errors.invalid")}</p> : null}
         {error ? <p role="alert" className="text-sm font-medium text-destructive" data-testid="hours-error">{error}</p> : null}
         <Button className="justify-self-start" data-testid="save-hours" disabled={pending || !valid || !dirty} onClick={save}>
           {pending ? t("hours.saving") : t("hours.save")}

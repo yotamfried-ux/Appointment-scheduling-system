@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type BrowserContext, type Page } from "@playwright/test";
 import { Pool } from "pg";
+import { crooked } from "./layout";
 
 const u = new URL(process.env.TEST_DATABASE_ADMIN_URL!);
 u.pathname = "/tori_test_browser";
@@ -78,6 +79,7 @@ export async function fits(page: Page, where: string) {
       .map((e) => `${e.tagName}.${String(e.className).slice(0, 60)}: "${(e.textContent ?? "").trim().slice(0, 40)}"`);
   });
   expect(bad, `${where}: cut off or needs sideways scrolling`).toEqual([]);
+  expect(await crooked(page), `${where}: direction and symmetry`).toEqual([]);
   const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
   expect(axe.violations.map((v) => `${v.id}: ${v.nodes.slice(0, 2).map((n) => n.target.join(" ")).join(" | ")}`), `${where}: axe`).toEqual([]);
 }

@@ -32,7 +32,7 @@ test("PAY-01..05: connect a provider, send a link, the customer pays, the agenda
   await page.goto("/dashboard");
   await page.getByTestId(`pay-${a.id}`).click();
   await page.getByTestId("pay-extra").fill("30");
-  await expect(page.getByTestId("pay-total")).toHaveText("₪280");
+  await expect(page.getByTestId("pay-total")).toHaveText("280 ₪");
   await fits(page, "payment dialog");
   await page.screenshot({ path: `test-results/browser/pay-dialog-${page.viewportSize()!.width}.png` });
   await page.getByTestId("pay-link").click();
@@ -42,7 +42,7 @@ test("PAY-01..05: connect a provider, send a link, the customer pays, the agenda
 
   const phone = await (await browser.newContext({ viewport: { width: 360, height: 740 } })).newPage();
   await phone.goto(`http://localhost:3200${link}`);
-  await expect(phone.getByTestId("pay-amount")).toHaveText("₪280");
+  await expect(phone.getByTestId("pay-amount")).toHaveText("280 ₪");
   await fits(phone, "customer pay page");
   await phone.screenshot({ path: "test-results/browser/pay-page-360.png" });
   await phone.goto(`http://localhost:3200${link}/done?success=1`); // a made-up "I paid" address

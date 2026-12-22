@@ -377,21 +377,21 @@ function getSubBadge(b: AdminBusiness): { type: "paying" | "complimentary" | "tr
     return {
       type: "complimentary",
       label: "הענקה אישית (PRO)",
-      className: "border-purple-500/40 bg-purple-500/10 text-purple-700 dark:text-purple-300 font-semibold",
+      className: "border-purple-500/40 bg-purple-500/10 text-purple-800 dark:text-purple-300 font-semibold",
     };
   }
   if (b.subscription_type === "paying") {
     return {
       type: "paying",
       label: "משלם (PRO)",
-      className: "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 font-semibold",
+      className: "border-emerald-500/40 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 font-semibold",
     };
   }
   if (b.subscription_type === "trial" || (!b.published_at && b.total_appointments === 0)) {
     return {
       type: "trial",
       label: "ניסיון (Trial)",
-      className: "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300",
+      className: "border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300",
     };
   }
   return {
@@ -609,22 +609,22 @@ export function AdminDashboardClient({
   return (
     <div className="space-y-8" dir="rtl">
       {/* Top Header Card */}
-      <div className="flex flex-col gap-4 rounded-xl border bg-card p-6 shadow-sm md:flex-row md:items-center md:justify-between">
+      <div className="flex flex-col gap-4 rounded-xl border bg-card p-4 shadow-sm sm:p-6 md:flex-row md:items-center md:justify-between">
         <div>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <h1 className="text-2xl font-bold tracking-tight text-foreground">ניהול יומן ותורים - לוח מנהל פלטפורמה</h1>
             <Badge variant="outline" className="border-primary/40 bg-primary/10 text-primary">
               סביבת ניהול מאובטחת
             </Badge>
           </div>
           <p className="mt-1 text-sm text-muted-foreground">
-            גישה מורשית בלבד עבור: <span className="font-semibold text-foreground">{operatorEmail}</span>
+            גישה מורשית בלבד עבור: <bdi className="font-semibold break-all text-foreground">{operatorEmail}</bdi>
           </p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3 max-sm:[&>*]:flex-1">
           <Button variant="outline" size="sm" asChild>
             <a href="/api/admin/export" download>
-              <svg className="ml-2 h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
               </svg>
               ייצוא נתונים (CSV)
@@ -638,10 +638,10 @@ export function AdminDashboardClient({
 
       {/* Navigation Tabs */}
       <div className="border-b">
-        <nav className="flex space-x-2 space-x-reverse" aria-label="Tabs">
+        <nav className="grid grid-cols-2 gap-1 sm:flex sm:flex-wrap sm:gap-2 max-sm:[&>:last-child]:col-span-2" aria-label="אזורי לוח המנהל">
           <button
             onClick={() => setActiveTab("overview")}
-            className={`border-b-2 px-4 py-2.5 text-sm font-medium transition-colors ${
+            className={`min-h-11 border-b-2 px-3 py-2 text-sm font-medium transition-colors ${
               activeTab === "overview" ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"
             }`}
           >
@@ -649,7 +649,7 @@ export function AdminDashboardClient({
           </button>
           <button
             onClick={() => setActiveTab("financial")}
-            className={`border-b-2 px-4 py-2.5 text-sm font-medium transition-colors ${
+            className={`min-h-11 border-b-2 px-3 py-2 text-sm font-medium transition-colors ${
               activeTab === "financial" ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"
             }`}
           >
@@ -657,7 +657,7 @@ export function AdminDashboardClient({
           </button>
           <button
             onClick={() => setActiveTab("directory")}
-            className={`border-b-2 px-4 py-2.5 text-sm font-medium transition-colors ${
+            className={`min-h-11 border-b-2 px-3 py-2 text-sm font-medium transition-colors ${
               activeTab === "directory" ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"
             }`}
           >
@@ -665,7 +665,7 @@ export function AdminDashboardClient({
           </button>
           <button
             onClick={() => setActiveTab("errors")}
-            className={`border-b-2 px-4 py-2.5 text-sm font-medium transition-colors ${
+            className={`min-h-11 border-b-2 px-3 py-2 text-sm font-medium transition-colors ${
               activeTab === "errors" ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"
             }`}
           >
@@ -673,7 +673,7 @@ export function AdminDashboardClient({
           </button>
           <button
             onClick={() => setActiveTab("checklist")}
-            className={`border-b-2 px-4 py-2.5 text-sm font-medium transition-colors ${
+            className={`min-h-11 border-b-2 px-3 py-2 text-sm font-medium transition-colors ${
               activeTab === "checklist" ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"
             }`}
           >
@@ -686,7 +686,7 @@ export function AdminDashboardClient({
       {activeTab === "overview" && (
         <div className="space-y-6">
           {/* 4 KPI Cards */}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
             <Card>
               <CardHeader className="pb-2">
                 <CardDescription>עסקים רשומים</CardDescription>
@@ -694,7 +694,7 @@ export function AdminDashboardClient({
               </CardHeader>
               <CardContent>
                 <p className="text-xs text-muted-foreground">
-                  <span className="font-semibold text-primary">+{metrics.newBusinesses}</span> ב-30 הימים האחרונים
+                  <bdi dir="ltr" className="font-semibold text-primary">+{metrics.newBusinesses}</bdi> ב-30 הימים האחרונים
                 </p>
               </CardContent>
             </Card>
@@ -718,9 +718,7 @@ export function AdminDashboardClient({
               </CardHeader>
               <CardContent>
                 <p className="text-xs text-muted-foreground">
-                  <span className="font-semibold text-primary">
-                    {metrics.bookingsGrowth >= 0 ? `+${metrics.bookingsGrowth}%` : `${metrics.bookingsGrowth}%`}
-                  </span>{" "}
+                  <bdi dir="ltr" className="font-semibold text-primary">{metrics.bookingsGrowth >= 0 ? `+${metrics.bookingsGrowth}%` : `${metrics.bookingsGrowth}%`}</bdi>{" "}
                   בהשוואה לתקופה קודמת
                 </p>
               </CardContent>
@@ -742,9 +740,9 @@ export function AdminDashboardClient({
             <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-4 sm:p-5">
               <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-emerald-500/20 pb-4 mb-4">
                 <div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className="font-bold text-base text-foreground">סקירת רווחים והכנסות אישיות מהמערכת</span>
-                    <Badge variant="outline" className="border-emerald-500/40 text-emerald-700 text-xs">
+                    <Badge variant="outline" className="border-emerald-500/40 text-emerald-800 dark:text-emerald-300 text-xs">
                       SaaS & Personal Profit
                     </Badge>
                   </div>
@@ -760,28 +758,28 @@ export function AdminDashboardClient({
               <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
                 <div>
                   <div className="text-xs text-muted-foreground">הכנסה חודשית שוטפת (MRR משלמים)</div>
-                  <div className="text-2xl font-bold text-emerald-700">
-                    ₪{contractualMrr.toLocaleString()}
+                  <div className="text-2xl font-bold text-emerald-800 dark:text-emerald-300">
+                    {contractualMrr.toLocaleString()}{"\u00a0₪"}
                   </div>
                   <div className="text-[11px] text-muted-foreground mt-0.5">
-                    {payingSubs} מנויים משלמים (קצב שנתי ARR: ₪{contractualArr.toLocaleString()})
+                    {payingSubs} מנויים משלמים (קצב שנתי: {contractualArr.toLocaleString()}{"\u00a0₪"})
                   </div>
                 </div>
 
                 <div>
                   <div className="text-xs text-muted-foreground">מנויי PRO בהענקה אישית</div>
-                  <div className="text-2xl font-bold text-purple-700">
+                  <div className="text-2xl font-bold text-purple-800 dark:text-purple-300">
                     {complimentarySubs} חשבונות
                   </div>
                   <div className="text-[11px] text-muted-foreground mt-0.5">
-                    מתנה ללא עלות (שווי הטבה: ₪{complimentaryValueNis.toLocaleString()})
+                    מתנה ללא עלות (שווי הטבה: {complimentaryValueNis.toLocaleString()}{"\u00a0₪"})
                   </div>
                 </div>
 
                 <div>
                   <div className="text-xs text-muted-foreground">פוטנציאל המרה מ־Trial</div>
-                  <div className="text-2xl font-bold text-amber-700">
-                    ₪{trialPotentialMrr.toLocaleString()}
+                  <div className="text-2xl font-bold text-amber-800 dark:text-amber-300">
+                    {trialPotentialMrr.toLocaleString()}{"\u00a0₪"}
                   </div>
                   <div className="text-[11px] text-muted-foreground mt-0.5">
                     {trialingSubs} עסקים ב־Pro (149 ₪/חודש)
@@ -790,11 +788,11 @@ export function AdminDashboardClient({
 
                 <div>
                   <div className="text-xs text-muted-foreground">רווח תפעולי נקי משוער</div>
-                  <div className="text-2xl font-bold text-sky-700">
-                    ₪{estimatedNetProfitNis.toLocaleString()}
+                  <div className="text-2xl font-bold text-sky-800 dark:text-sky-300">
+                    {estimatedNetProfitNis.toLocaleString()}{"\u00a0₪"}
                   </div>
                   <div className="text-[11px] text-muted-foreground mt-0.5">
-                    נטו למפעיל לאחר עלויות תשתית (~₪{estimatedMonthlyInfraNis}/חודש)
+                    נטו למפעיל לאחר עלויות תשתית (כ-{estimatedMonthlyInfraNis}{"\u00a0₪"}/חודש)
                   </div>
                 </div>
               </div>
@@ -814,9 +812,9 @@ export function AdminDashboardClient({
                   {metrics.registrationsOverTime.map((week, idx) => {
                     const heightPct = Math.round((week.count / maxWeeklyCount) * 100);
                     return (
-                      <div key={idx} className="flex flex-1 flex-col items-center gap-2">
+                      <div key={idx} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-2">
                         <span className="text-xs font-semibold text-foreground">{week.count}</span>
-                        <div className="w-full rounded-t-md bg-primary/20 transition-all hover:bg-primary/40" style={{ height: `${Math.max(heightPct, 8)}%` }}>
+                        <div className="w-full rounded-t-md bg-primary/20 transition-all hover:bg-primary/40" style={{ height: `${Math.max(heightPct, 3) * 0.75}%` }}>
                           <div className="h-full w-full rounded-t-md bg-primary" style={{ opacity: heightPct > 0 ? 0.9 : 0.2 }} />
                         </div>
                         <span className="text-[11px] text-muted-foreground">{week.period}</span>
@@ -895,9 +893,9 @@ export function AdminDashboardClient({
           <Card>
             <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <CardTitle>נתונים כספיים ורווח אישי ממערכת Tori</CardTitle>
-                  <Badge variant="outline" className="border-emerald-500/40 bg-emerald-500/10 text-emerald-700 font-semibold text-xs">
+                  <Badge variant="outline" className="border-emerald-500/40 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 font-semibold text-xs">
                     מוגבל למנהל בלבד (SQL 42501 Gate)
                   </Badge>
                 </div>
@@ -920,39 +918,39 @@ export function AdminDashboardClient({
                 </h3>
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
                   <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-4">
-                    <div className="text-xs font-semibold text-emerald-700">MRR חוזי משלמים (Paying Only)</div>
-                    <div className="mt-1 text-3xl font-bold text-emerald-800">
-                      ₪{contractualMrr.toLocaleString()}
+                    <div className="text-xs font-semibold text-emerald-800 dark:text-emerald-300">MRR חוזי משלמים (Paying Only)</div>
+                    <div className="mt-1 text-3xl font-bold text-emerald-800 dark:text-emerald-300">
+                      {contractualMrr.toLocaleString()}{"\u00a0₪"}
                     </div>
                     <div className="mt-2 text-xs text-muted-foreground space-y-0.5">
                       <div>מנויים שמשלמים בפועל: <span className="font-semibold text-foreground">{payingSubs} עסקים</span></div>
-                      <div>קצב שנתי חוזי ARR: <span className="font-semibold text-foreground">₪{contractualArr.toLocaleString()}</span></div>
-                      <div>הכנסות שנגבו בפועל: <span className="font-semibold text-foreground">₪{collectedRevenue.toLocaleString()}</span></div>
+                      <div>קצב שנתי חוזי (ARR): <span className="font-semibold text-foreground">{contractualArr.toLocaleString()}{"\u00a0₪"}</span></div>
+                      <div>הכנסות שנגבו בפועל: <span className="font-semibold text-foreground">{collectedRevenue.toLocaleString()}{"\u00a0₪"}</span></div>
                     </div>
                   </div>
 
                   <div className="rounded-lg border border-purple-500/30 bg-purple-500/10 p-4">
-                    <div className="text-xs font-semibold text-purple-700">מנויי PRO בהענקה אישית (מתנה)</div>
-                    <div className="mt-1 text-3xl font-bold text-purple-800">
+                    <div className="text-xs font-semibold text-purple-800 dark:text-purple-300">מנויי PRO בהענקה אישית (מתנה)</div>
+                    <div className="mt-1 text-3xl font-bold text-purple-800 dark:text-purple-300">
                       {complimentarySubs} <span className="text-base font-normal text-muted-foreground">חשבונות</span>
                     </div>
                     <div className="mt-2 text-xs text-muted-foreground space-y-0.5">
                       <div>סיוון קינן ומנהל מערכת (חשבונות ללא הגבלה)</div>
-                      <div>שווי הטבה חודשית: <span className="font-semibold text-foreground">₪{complimentaryValueNis.toLocaleString()} / חודש</span></div>
-                      <div className="text-[11px] text-purple-700 dark:text-purple-300">0 ₪ גבייה (מבודד מ־MRR ומרווח אישי)</div>
+                      <div>שווי הטבה חודשית: <span className="font-semibold text-foreground">{complimentaryValueNis.toLocaleString()}{"\u00a0₪"} / חודש</span></div>
+                      <div className="text-[11px] text-purple-800 dark:text-purple-300">0 ₪ גבייה (מבודד מ־MRR ומרווח אישי)</div>
                     </div>
                   </div>
 
                   <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-4">
-                    <div className="text-xs font-semibold text-amber-700">פוטנציאל המרה מניסיונות (Trial Pipeline)</div>
-                    <div className="mt-1 text-3xl font-bold text-amber-800">
-                      ₪{trialPotentialMrr.toLocaleString()}
+                    <div className="text-xs font-semibold text-amber-800 dark:text-amber-300">פוטנציאל המרה מניסיונות (Trial Pipeline)</div>
+                    <div className="mt-1 text-3xl font-bold text-amber-800 dark:text-amber-300">
+                      {trialPotentialMrr.toLocaleString()}{"\u00a0₪"}
                       <span className="text-sm font-normal text-muted-foreground"> / חודש</span>
                     </div>
                     <div className="mt-2 text-xs text-muted-foreground space-y-0.5">
                       <div>{trialingSubs} עסקים במסלול Pro (149 ₪ לחודש)</div>
-                      <div>פוטנציאל ARR מהמרות: <span className="font-semibold text-foreground">₪{(trialPotentialMrr * 12).toLocaleString()}</span></div>
-                      <div>סה״כ ARR צפוי: <span className="font-semibold text-foreground">₪{totalPotentialArr.toLocaleString()}</span></div>
+                      <div>פוטנציאל ARR מהמרות: <span className="font-semibold text-foreground">{(trialPotentialMrr * 12).toLocaleString()}{"\u00a0₪"}</span></div>
+                      <div>סה״כ ARR צפוי: <span className="font-semibold text-foreground">{totalPotentialArr.toLocaleString()}{"\u00a0₪"}</span></div>
                     </div>
                   </div>
 
@@ -977,21 +975,21 @@ export function AdminDashboardClient({
                 </h3>
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                   <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-4">
-                    <div className="text-xs font-semibold text-emerald-700">רווח תפעולי נקי משוער (Net Profit)</div>
-                    <div className="mt-1 text-3xl font-bold text-emerald-800">
-                      ₪{estimatedNetProfitNis.toLocaleString()}
+                    <div className="text-xs font-semibold text-emerald-800 dark:text-emerald-300">רווח תפעולי נקי משוער (Net Profit)</div>
+                    <div className="mt-1 text-3xl font-bold text-emerald-800 dark:text-emerald-300">
+                      {estimatedNetProfitNis.toLocaleString()}{"\u00a0₪"}
                     </div>
                     <div className="mt-2 text-xs text-muted-foreground space-y-0.5">
-                      <div>פוטנציאל חודשי לאחר המרות: <span className="font-semibold text-foreground">₪{potentialNetProfitNis.toLocaleString()} / חודש</span></div>
-                      <div>שולי רווח גולמי משוערים: <span className="font-semibold text-foreground">~{grossMarginPct}%</span> (עלויות שרתים זניחות)</div>
-                      <div>עלויות תשתית ישירות (שרתים/DB/מייל): <span className="font-semibold text-foreground">~₪{estimatedMonthlyInfraNis} / חודש</span></div>
+                      <div>פוטנציאל חודשי לאחר המרות: <span className="font-semibold text-foreground">{potentialNetProfitNis.toLocaleString()}{"\u00a0₪"} / חודש</span></div>
+                      <div>שולי רווח גולמי משוערים: <span className="font-semibold text-foreground">כ-{grossMarginPct}%</span> (עלויות שרתים זניחות)</div>
+                      <div>עלויות תשתית ישירות (שרתים/DB/מייל): <span className="font-semibold text-foreground">כ-{estimatedMonthlyInfraNis}{"\u00a0₪"} / חודש</span></div>
                     </div>
                   </div>
 
                   <div className="rounded-lg border border-purple-500/30 bg-purple-500/10 p-4">
-                    <div className="text-xs font-semibold text-purple-700">הכנסה ממוצעת לעסק (ARPU)</div>
-                    <div className="mt-1 text-3xl font-bold text-purple-800">
-                      ₪{arpuNis}
+                    <div className="text-xs font-semibold text-purple-800 dark:text-purple-300">הכנסה ממוצעת לעסק (ARPU)</div>
+                    <div className="mt-1 text-3xl font-bold text-purple-800 dark:text-purple-300">
+                      {arpuNis}{"\u00a0₪"}
                       <span className="text-sm font-normal text-muted-foreground"> / חודש</span>
                     </div>
                     <div className="mt-2 text-xs text-muted-foreground space-y-0.5">
@@ -1002,14 +1000,14 @@ export function AdminDashboardClient({
                   </div>
 
                   <div className="rounded-lg border border-indigo-500/30 bg-indigo-500/10 p-4">
-                    <div className="text-xs font-semibold text-indigo-700">שווי לקוח משלם צפוי (Estimated LTV)</div>
-                    <div className="mt-1 text-3xl font-bold text-indigo-800">
-                      ₪{estimatedLtvNis.toLocaleString()}
+                    <div className="text-xs font-semibold text-indigo-800 dark:text-indigo-300">שווי לקוח משלם צפוי (Estimated LTV)</div>
+                    <div className="mt-1 text-3xl font-bold text-indigo-800 dark:text-indigo-300">
+                      {estimatedLtvNis.toLocaleString()}{"\u00a0₪"}
                     </div>
                     <div className="mt-2 text-xs text-muted-foreground space-y-0.5">
                       <div>מבוסס על שימור שנתי ממוצע של 18 חודשים</div>
-                      <div>יחס LTV לעלות תשתית גבוה במיוחד (~25x)</div>
-                      <div>פוטנציאל LTV מצטבר מכל הניסיונות: <span className="font-semibold text-foreground">₪{(estimatedLtvNis * trialingSubs).toLocaleString()}</span></div>
+                      <div>יחס LTV לעלות תשתית גבוה במיוחד (כ-פי 25)</div>
+                      <div>פוטנציאל LTV מצטבר מכל הניסיונות: <span className="font-semibold text-foreground">{(estimatedLtvNis * trialingSubs).toLocaleString()}{"\u00a0₪"}</span></div>
                     </div>
                   </div>
                 </div>
@@ -1021,8 +1019,8 @@ export function AdminDashboardClient({
                 <p className="mt-0.5 text-xs text-muted-foreground">
                   מנויי הפלטפורמה מחושבים אוטומטית מטבלת public.subscriptions ו־public.plans.
                 </p>
-                <div className="mt-4 overflow-x-auto">
-                  <table className="w-full text-right text-sm">
+                <div className="mt-4">
+                  <table className="w-full stacked text-start text-sm">
                     <thead>
                       <tr className="border-b text-xs text-muted-foreground">
                         <th className="py-2.5 font-semibold">תוכנית מנוי</th>
@@ -1035,26 +1033,26 @@ export function AdminDashboardClient({
                     <tbody className="divide-y text-xs">
                       {(metrics.financial?.plans ?? []).map((p) => (
                         <tr key={p.planId} className="hover:bg-muted/10">
-                          <td className="py-3 font-semibold text-foreground">{p.planName} ({p.planId})</td>
-                          <td className="py-3 font-mono">₪{p.priceNis} / חודש</td>
-                          <td className="py-3 font-semibold">{p.subscribers}</td>
-                          <td className="py-3 font-semibold text-emerald-600">₪{p.revenueNis.toLocaleString()}</td>
-                          <td className="py-3">
-                            <Badge variant="outline" className="border-emerald-500/30 text-emerald-600 text-[11px]">
+                          <td data-label="תוכנית" className="py-3 font-semibold text-foreground">{p.planName} ({p.planId})</td>
+                          <td data-label="מחיר חודשי" className="py-3 font-mono">{p.priceNis}{"\u00a0₪"} / חודש</td>
+                          <td data-label="מנויים פעילים" className="py-3 font-semibold">{p.subscribers}</td>
+                          <td data-label="הכנסה חודשית" className="py-3 font-semibold text-emerald-800 dark:text-emerald-300">{p.revenueNis.toLocaleString()}{"\u00a0₪"}</td>
+                          <td data-label="סטטוס" className="py-3">
+                            <Badge variant="outline" className="border-emerald-500/30 text-emerald-800 dark:text-emerald-300 text-[11px]">
                               פעיל
                             </Badge>
                           </td>
                         </tr>
                       ))}
                       <tr className="bg-muted/20 font-medium">
-                        <td className="py-3 font-semibold text-foreground">עסקים בתקופת ניסיון (Trial)</td>
-                        <td className="py-3 font-mono text-muted-foreground">חינם (14 יום)</td>
-                        <td className="py-3 font-semibold">{trialingSubs}</td>
-                        <td className="py-3 text-muted-foreground font-mono">
-                          פוטנציאל: +₪{trialPotentialMrr.toLocaleString()}
+                        <td data-label="תוכנית" className="py-3 font-semibold text-foreground">עסקים בתקופת ניסיון (Trial)</td>
+                        <td data-label="מחיר חודשי" className="py-3 font-mono text-muted-foreground">חינם (14 יום)</td>
+                        <td data-label="מנויים פעילים" className="py-3 font-semibold">{trialingSubs}</td>
+                        <td data-label="הכנסה חודשית" className="py-3 text-muted-foreground font-mono">
+                          פוטנציאל: +{trialPotentialMrr.toLocaleString()}{"\u00a0₪"}
                         </td>
-                        <td className="py-3">
-                          <Badge variant="outline" className="border-amber-500/30 text-amber-600 text-[11px]">
+                        <td data-label="סטטוס" className="py-3">
+                          <Badge variant="outline" className="border-amber-500/30 text-amber-800 dark:text-amber-300 text-[11px]">
                             בהרצה ({trialingSubs} עסקים ב־Pro)
                           </Badge>
                         </td>
@@ -1090,7 +1088,7 @@ export function AdminDashboardClient({
             {/* Filter controls */}
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
               <Input
-                placeholder="חיפוש לפי שם עסק, כתובת slug או אימייל..."
+                placeholder="שם עסק, קישור או אימייל"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 className="max-w-xs"
@@ -1142,8 +1140,8 @@ export function AdminDashboardClient({
             </div>
 
             {/* Table */}
-            <div className="overflow-x-auto rounded-lg border">
-              <table className="w-full text-right text-sm">
+            <div className="rounded-lg lg:border">
+              <table className="w-full stacked text-start text-sm">
                 <thead className="border-b bg-muted/40 font-semibold text-muted-foreground">
                   <tr>
                     <th className="p-3">עסק</th>
@@ -1167,33 +1165,33 @@ export function AdminDashboardClient({
                   ) : (
                     filteredBusinesses.map((b) => (
                       <tr key={b.id} className="transition-colors hover:bg-muted/20">
-                        <td className="p-3">
+                        <td data-label="עסק" className="p-3">
                           <div className="font-semibold text-foreground">{b.name}</div>
-                          <Link href={`/book/${b.slug}`} target="_blank" className="text-xs text-primary underline">
-                            /book/{b.slug}
+                          <Link href={`/book/${b.slug}`} target="_blank" className="text-xs text-primary underline"><bdi dir="ltr">/book/{b.slug}</bdi>
                           </Link>
                         </td>
-                        <td className="p-3 text-muted-foreground">{b.kind}</td>
-                        <td className="p-3 text-muted-foreground">{b.owner_email ?? "—"}</td>
-                        <td className="p-3">
+                        <td data-label="תחום" className="p-3 text-muted-foreground">{b.kind}</td>
+                        <td data-label="אימייל בעלים" className="p-3 text-muted-foreground">{b.owner_email ?? "—"}</td>
+                        <td data-label="סטטוס" className="p-3">
                           {b.published_at ? (
-                            <Badge variant="outline" className="border-emerald-500/30 bg-emerald-500/10 text-emerald-600">
+                            <Badge variant="outline" className="border-emerald-500/30 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300">
                               פורסם
                             </Badge>
                           ) : (
-                            <Badge variant="outline" className="border-amber-500/30 bg-amber-500/10 text-amber-600">
+                            <Badge variant="outline" className="border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-300">
                               טיוטה
                             </Badge>
                           )}
                         </td>
-                        <td className="p-3 text-xs text-muted-foreground">{new Date(b.created_at).toLocaleDateString("he-IL")}</td>
-                        <td className="p-3 font-semibold text-foreground">{b.total_appointments}</td>
-                        <td className="p-3">
-                          <span className={b.cancellation_rate > 20 ? "font-semibold text-amber-600" : "text-muted-foreground"}>
+                        <td data-label="מסלול ומנוי" className="p-3"><Badge variant="outline" className={getSubBadge(b).className}>{getSubBadge(b).label}</Badge></td>
+                        <td data-label="תאריך הקמה" className="p-3 text-xs text-muted-foreground">{new Date(b.created_at).toLocaleDateString("he-IL")}</td>
+                        <td data-label="סה״כ תורים" className="p-3 font-semibold text-foreground">{b.total_appointments}</td>
+                        <td data-label="שיעור ביטולים" className="p-3">
+                          <span className={b.cancellation_rate > 20 ? "font-semibold text-amber-800 dark:text-amber-300" : "text-muted-foreground"}>
                             {b.cancellation_rate}%
                           </span>
                         </td>
-                        <td className="p-3 text-xs text-muted-foreground">
+                        <td data-label="שירותים / צוות" className="p-3 text-xs text-muted-foreground">
                           {b.services_count} שירותים · {b.staff_count} צוות
                         </td>
                       </tr>
@@ -1217,8 +1215,8 @@ export function AdminDashboardClient({
             {errors.length === 0 ? (
               <div className="p-8 text-center text-muted-foreground">אין שגיאות מערכת שנרשמו לאחרונה. הכול תקין!</div>
             ) : (
-              <div className="overflow-x-auto rounded-lg border">
-                <table className="w-full text-right text-sm">
+              <div className="rounded-lg lg:border">
+                <table className="w-full stacked text-start text-sm">
                   <thead className="border-b bg-muted/40 font-semibold text-muted-foreground">
                     <tr>
                       <th className="p-3">קטגוריה</th>
@@ -1231,15 +1229,15 @@ export function AdminDashboardClient({
                   <tbody className="divide-y">
                     {errors.map((err) => (
                       <tr key={err.id} className="transition-colors hover:bg-muted/20">
-                        <td className="p-3">
-                          <Badge variant="outline" className="border-red-500/30 bg-red-500/10 text-red-600">
+                        <td data-label="קטגוריה" className="p-3">
+                          <Badge variant="outline" className="border-red-500/30 bg-red-500/10 text-red-800 dark:text-red-300">
                             {err.category}
                           </Badge>
                         </td>
-                        <td className="p-3 font-medium text-foreground">{err.type}</td>
-                        <td className="p-3 text-muted-foreground">{err.business_name}</td>
-                        <td className="p-3 font-mono text-xs text-red-500">{err.error_message}</td>
-                        <td className="p-3 text-xs text-muted-foreground">{new Date(err.created_at).toLocaleString("he-IL")}</td>
+                        <td data-label="סוג אירוע" className="p-3 font-medium text-foreground">{err.type}</td>
+                        <td data-label="עסק קשור" className="p-3 text-muted-foreground">{err.business_name}</td>
+                        <td data-label="פירוט" className="p-3 font-mono text-xs text-red-800 dark:text-red-300">{err.error_message}</td>
+                        <td data-label="תאריך" className="p-3 text-xs text-muted-foreground">{new Date(err.created_at).toLocaleString("he-IL")}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -1257,7 +1255,7 @@ export function AdminDashboardClient({
           <Card>
             <CardHeader className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <CardTitle>מטריצת Qualification לבקרת שחרור לייצור</CardTitle>
                   <Badge variant="outline" className="font-mono text-xs">
                     Commit {activeCommit}
@@ -1267,7 +1265,7 @@ export function AdminDashboardClient({
                   בקרת שחרור רשמית: 35 קריטריונים מדידים עם תיעוד ראיות, סוג אימות (אוטומטי/ידני) והבחנה ברורה בין מצבי אימות.
                 </CardDescription>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2 max-sm:[&>*]:flex-1">
                 <Button variant="outline" size="sm" onClick={resetChecklist}>
                   איפוס הכל ל־NOT_TESTED
                 </Button>
@@ -1280,16 +1278,16 @@ export function AdminDashboardClient({
               {/* Stats overview */}
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                 <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3 text-center">
-                  <div className="text-2xl font-bold text-emerald-600">{counts.pass}</div>
-                  <div className="text-xs font-semibold text-emerald-700">עברו (PASS)</div>
+                  <div className="text-2xl font-bold text-emerald-800 dark:text-emerald-300">{counts.pass}</div>
+                  <div className="text-xs font-semibold text-emerald-800 dark:text-emerald-300">עברו (PASS)</div>
                 </div>
                 <div className="rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-center">
-                  <div className="text-2xl font-bold text-red-600">{counts.fail}</div>
-                  <div className="text-xs font-semibold text-red-700">נכשלו (FAIL)</div>
+                  <div className="text-2xl font-bold text-red-800 dark:text-red-300">{counts.fail}</div>
+                  <div className="text-xs font-semibold text-red-800 dark:text-red-300">נכשלו (FAIL)</div>
                 </div>
                 <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-center">
-                  <div className="text-2xl font-bold text-amber-600">{counts.blocked}</div>
-                  <div className="text-xs font-semibold text-amber-700">חסומים (BLOCKED)</div>
+                  <div className="text-2xl font-bold text-amber-800 dark:text-amber-300">{counts.blocked}</div>
+                  <div className="text-xs font-semibold text-amber-800 dark:text-amber-300">חסומים (BLOCKED)</div>
                 </div>
                 <div className="rounded-lg border border-muted bg-muted/30 p-3 text-center">
                   <div className="text-2xl font-bold text-muted-foreground">{counts.notTested}</div>
@@ -1301,7 +1299,7 @@ export function AdminDashboardClient({
               <div className="space-y-1.5">
                 <div className="flex justify-between text-xs font-medium">
                   <span>שיעור עמידה נוכחי</span>
-                  <span className="font-bold text-emerald-600">{Math.round((counts.pass / counts.total) * 100)}% ({counts.pass} / {counts.total})</span>
+                  <span className="font-bold text-emerald-800 dark:text-emerald-300"><bdi dir="ltr">{Math.round((counts.pass / counts.total) * 100)}% ({counts.pass}/{counts.total})</bdi></span>
                 </div>
                 <div className="h-3 w-full overflow-hidden rounded-full bg-muted">
                   <div
@@ -1313,7 +1311,7 @@ export function AdminDashboardClient({
 
               {/* Filter controls */}
               <div className="flex flex-wrap items-center gap-1.5 border-t pt-4">
-                <span className="ml-2 text-xs font-semibold text-muted-foreground">סינון לפי סטטוס:</span>
+                <span className="me-2 text-xs font-semibold text-muted-foreground">סינון לפי סטטוס:</span>
                 <Button
                   variant={checklistFilter === "ALL" ? "default" : "outline"}
                   size="sm"
@@ -1325,7 +1323,7 @@ export function AdminDashboardClient({
                 <Button
                   variant={checklistFilter === "PASS" ? "default" : "outline"}
                   size="sm"
-                  className="h-8 text-xs text-emerald-600"
+                  className="h-8 text-xs text-emerald-800 dark:text-emerald-300"
                   onClick={() => setChecklistFilter("PASS")}
                 >
                   PASS ({counts.pass})
@@ -1333,7 +1331,7 @@ export function AdminDashboardClient({
                 <Button
                   variant={checklistFilter === "FAIL" ? "default" : "outline"}
                   size="sm"
-                  className="h-8 text-xs text-red-600"
+                  className="h-8 text-xs text-red-800 dark:text-red-300"
                   onClick={() => setChecklistFilter("FAIL")}
                 >
                   FAIL ({counts.fail})
@@ -1341,7 +1339,7 @@ export function AdminDashboardClient({
                 <Button
                   variant={checklistFilter === "BLOCKED" ? "default" : "outline"}
                   size="sm"
-                  className="h-8 text-xs text-amber-600"
+                  className="h-8 text-xs text-amber-800 dark:text-amber-300"
                   onClick={() => setChecklistFilter("BLOCKED")}
                 >
                   BLOCKED ({counts.blocked})
@@ -1374,7 +1372,7 @@ export function AdminDashboardClient({
               return (
                 <Card key={categoryName}>
                   <CardHeader className="pb-3 border-b bg-muted/20">
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between gap-3">
                       <CardTitle className="text-base font-bold text-foreground">{categoryName}</CardTitle>
                       <Badge variant="secondary" className="font-semibold text-xs">
                         {passInCat} / {allCategoryItems.length} עברו
@@ -1390,41 +1388,41 @@ export function AdminDashboardClient({
                         <div key={item.id} className="p-4 transition-colors hover:bg-muted/10 space-y-3">
                           <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                             <div className="space-y-1">
-                              <div className="flex items-center gap-2">
+                              <div className="flex flex-wrap items-center gap-2">
                                 <Badge
                                   variant="outline"
                                   className={`text-[11px] font-semibold ${
                                     item.method === "automated"
-                                      ? "border-sky-500/30 bg-sky-500/10 text-sky-600"
-                                      : "border-purple-500/30 bg-purple-500/10 text-purple-600"
+                                      ? "border-sky-500/30 bg-sky-500/10 text-sky-800 dark:text-sky-300"
+                                      : "border-purple-500/30 bg-purple-500/10 text-purple-800 dark:text-purple-300"
                                   }`}
                                 >
                                   {item.method === "automated" ? "בדיקה אוטומטית" : "אימות ידני"}
                                 </Badge>
                                 <span className="font-semibold text-sm text-foreground">{item.label}</span>
                               </div>
-                              <div className="text-xs text-muted-foreground font-mono">
-                                מקור ראיה / בדיקה: <span className="text-foreground">{item.testRef}</span>
+                              <div className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
+                                מקור ראיה / בדיקה: <bdi className="font-mono text-foreground">{item.testRef}</bdi>
                               </div>
                             </div>
 
                             {/* Status Selector Buttons */}
-                            <div className="flex items-center gap-1 shrink-0">
+                            <div className="flex shrink-0 flex-wrap items-center gap-1">
                               {(["PASS", "FAIL", "BLOCKED", "NOT_TESTED"] as QualificationStatus[]).map((st) => {
                                 const isSelected = currentStatus === st;
                                 const style =
                                   st === "PASS"
                                     ? isSelected
                                       ? "bg-emerald-600 text-white"
-                                      : "border-emerald-500/30 text-emerald-600 hover:bg-emerald-500/10"
+                                      : "border-emerald-500/30 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-500/10"
                                     : st === "FAIL"
                                       ? isSelected
                                         ? "bg-red-600 text-white"
-                                        : "border-red-500/30 text-red-600 hover:bg-red-500/10"
+                                        : "border-red-500/30 text-red-800 dark:text-red-300 hover:bg-red-500/10"
                                       : st === "BLOCKED"
                                         ? isSelected
                                           ? "bg-amber-600 text-white"
-                                          : "border-amber-500/30 text-amber-600 hover:bg-amber-500/10"
+                                          : "border-amber-500/30 text-amber-800 dark:text-amber-300 hover:bg-amber-500/10"
                                         : isSelected
                                           ? "bg-zinc-600 text-white"
                                           : "border-muted text-muted-foreground hover:bg-muted";
@@ -1445,7 +1443,7 @@ export function AdminDashboardClient({
 
                           {/* Evidence notes line */}
                           <div className="flex flex-col gap-1 rounded bg-muted/30 p-2.5 text-xs text-muted-foreground">
-                            <div className="flex items-center justify-between">
+                            <div className="flex flex-wrap items-center justify-between gap-x-3">
                               <span className="font-semibold text-foreground">ראיית אימות / סטטוס נוכחי:</span>
                               <span className="font-mono text-[11px]">
                                 נבדק ב־{state.testedAt ? new Date(state.testedAt).toLocaleDateString("he-IL") : "טרם"} · קומיט {state.commit || activeCommit}

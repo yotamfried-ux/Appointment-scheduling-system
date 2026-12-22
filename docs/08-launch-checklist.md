@@ -1,6 +1,6 @@
 # Launch checklist
 
-> **2026-12-22:** Supabase and Vercel are retired. Where this file names them, read Cloud SQL / Cloud Run (`INFRASTRUCTURE.md`). What is left for the owner before launch, including payments, is in `docs/owner-checklist.md` §0.
+> **2026-12-22:** Supabase and Vercel are retired. Where this file names them, read Cloud SQL / Cloud Run (`INFRASTRUCTURE.md`). What is left for the owner before launch, including payments, is in `docs/owner-checklist.md` §0; every known gap with its evidence status is in `docs/09-gaps.md`.
 
 What is needed before the first real business uses this. **Blockers** stop the launch; **before public** can follow a private beta. Everything the code can do by itself is done and verified (see `docs/evidence/`); what is left needs an account, a payment, a legal opinion or a decision, so it is yours.
 

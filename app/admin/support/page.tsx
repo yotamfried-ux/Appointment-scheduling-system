@@ -12,6 +12,7 @@ import type { SupportTicket } from "@/modules/support/schema";
 
 export const metadata = { title: "פניות ומשוב", robots: { index: false, follow: false } };
 
+const CONTEXT: Record<string, string> = { page: "מסך", browser: "דפדפן", provider: "ספק סליקה", errorCode: "קוד תקלה" };
 const KIND = { bug: "תקלה", support: "עזרה", feature_request: "הצעה לשיפור", feedback: "משוב" } as const;
 const STATUS = { open: "במענה אוטומטי", handed_off: "מחכה לך", solved: "נפתר לבד", closed: "נסגר" } as const;
 const WHO = { user: "העסק", auto: "אוטומטי", team: "אני" } as const;
@@ -52,7 +53,7 @@ export default async function SupportPortal() {
             <details key={t.id} className="rounded-xl border bg-card p-4" data-testid={`ticket-${t.id}`} open={t.status === "handed_off"}>
               <summary className="flex min-h-11 cursor-pointer flex-wrap items-center gap-x-3 text-sm"><b>{t.businessName}</b><span>{KIND[t.kind]}</span><span className="text-muted-foreground">{STATUS[t.status]} · <bdi>{t.createdAt.slice(0, 10).split("-").reverse().join(".")}</bdi></span></summary>
               <ol className="mt-2 grid gap-2 text-sm">{t.messages.map((m, i) => <li key={i} className="whitespace-pre-wrap"><b>{WHO[m.author]}: </b>{m.body}</li>)}</ol>
-              <p className="mt-3 text-xs text-muted-foreground"><bdi>{Object.entries(t.context).map(([k, v]) => `${k}: ${v}`).join(" · ")}</bdi></p>
+              <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">{Object.entries(t.context).map(([k, v]) => <li key={k}>{CONTEXT[k] ?? k}: {/[\u0590-\u05FF]/.test(v) ? v : <bdi>{v === "none" ? "אין" : v}</bdi>}</li>)}</ul>
               {t.status === "handed_off" ? (
                 <form action={close} className="mt-3 grid gap-2">
                   <input type="hidden" name="id" value={t.id} />

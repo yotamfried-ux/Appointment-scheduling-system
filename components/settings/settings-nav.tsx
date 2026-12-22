@@ -12,6 +12,7 @@ const ITEMS = [
   { href: "/settings/booking", key: "booking" },
   { href: "/settings/payments", key: "payments" },
   { href: "/settings/billing", key: "billing" },
+  { href: "/settings/security", key: "security" },
   { href: "/settings/account", key: "account" },
 ] as const;
 
@@ -21,16 +22,16 @@ export function SettingsNav() {
   const path = usePathname();
   return (
     <nav aria-label={t("label")}>
-      <ul className="grid grid-cols-3 gap-1.5 rounded-xl border bg-card p-1.5 min-[420px]:grid-cols-4 sm:flex sm:flex-wrap">
+      <ul className="grid grid-cols-4 gap-1 rounded-xl border bg-card p-1.5 sm:flex">
         {ITEMS.map((i) => {
           const active = path === i.href;
           return (
-            <li key={i.href} className="max-[419px]:last:col-span-3">
+            <li key={i.href} className="sm:flex-auto">
               <Link
                 href={i.href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "flex min-h-11 items-center justify-center rounded-md px-2 text-center text-sm leading-tight font-medium transition-colors sm:px-4",
+                  "flex h-full min-h-12 items-center justify-center rounded-md px-1 text-center text-[0.8125rem] leading-tight font-medium text-balance transition-colors sm:min-h-11 sm:px-2 sm:text-sm",
                   active ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
                 )}
               >

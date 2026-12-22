@@ -106,7 +106,7 @@ export function Explainer({ scenes, seconds, label, autoPlay = false, onEnd, tes
             );
           })}
         </div>
-        <bdi className="w-20 text-center text-xs tabular-nums">{clock(t)} / {clock(seconds)}</bdi>
+        <bdi className="w-20 shrink-0 text-center whitespace-nowrap text-xs tabular-nums">{clock(t)} / {clock(seconds)}</bdi>
         {voice ? (
           <Button type="button" size="icon" variant="ghost" className={cn("text-current hover:bg-white/10 hover:text-current", !sound && "opacity-70")} aria-pressed={sound} aria-label="קריינות" onClick={() => setSound((v) => !v)}>
             {sound ? <Volume2 aria-hidden /> : <VolumeX aria-hidden />}

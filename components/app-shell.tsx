@@ -33,7 +33,7 @@ export function AppShell({
   return (
     <div className="min-h-svh">
       <header className="border-b bg-card/60 backdrop-blur">
-        <div className={`mx-auto flex h-14 items-center justify-between gap-3 px-4 sm:px-6 lg:px-8 ${width}`}>
+        <div className={`mx-auto flex h-14 items-center justify-between gap-3 px-4 sm:px-6 lg:px-8 ${nav ? WIDE : width}`}>
           <div className="flex items-center gap-4">
             <Link href="/dashboard" className="shrink-0 rounded-md" aria-label={BRAND.name}>
               <Logo />

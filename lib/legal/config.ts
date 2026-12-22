@@ -4,7 +4,7 @@
 export const LEGAL = {
   terms: { version: "2026-12-22", effective: "22.12.2026" },
   privacy: { version: "2026-12-22", effective: "22.12.2026" },
-  cookies: { version: "2026-11-14", effective: "14.11.2026" },
+  cookies: { version: "2026-12-22", effective: "22.12.2026" },
   accessibility: { version: "2026-11-14", effective: "14.11.2026", lastReview: "14.11.2026" },
   /** The operator behind the service ("תורים" brand). Business registration details are added once tax registration is active (docs/legal/open-decisions.md G-01). */
   operator: { name: "D2R", brand: "תורים" },

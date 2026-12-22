@@ -130,7 +130,7 @@ export function summarize(rows: ReportRow[], range: { from: string; to: string }
   };
 }
 
-/** Shekels with agorot only when there are any: ₪1,234 / ₪80.50. */
+/** Shekels with agorot only when there are any: 1,234 ₪ / 80.50 ₪. */
 export const formatMoney = (cents: number) =>
   new Intl.NumberFormat("he-IL", { style: "currency", currency: "ILS", minimumFractionDigits: cents % 100 === 0 ? 0 : 2, maximumFractionDigits: 2 }).format(cents / 100);
 

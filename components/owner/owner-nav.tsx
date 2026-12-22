@@ -44,13 +44,13 @@ export async function OwnerNav({ current }: { current: OwnerSection }) {
               aria-current={current === "admin" ? "page" : undefined}
               data-testid="nav-admin"
               className={cn(
-                "inline-flex min-h-11 items-center border-b-2 px-3 text-sm font-semibold transition-colors gap-2",
+                "inline-flex min-h-11 items-center border-b-2 gap-2 px-2.5 text-sm font-semibold whitespace-nowrap transition-colors sm:px-3",
                 current === "admin"
                   ? "border-primary text-foreground"
                   : "border-transparent text-primary hover:text-primary/80",
               )}
             >
-              <span className="flex h-2 w-2 rounded-full bg-emerald-500" />
+              <span className="hidden h-2 w-2 rounded-full sm:flex bg-emerald-500" />
               לוח מנהל
             </Link>
           </li>

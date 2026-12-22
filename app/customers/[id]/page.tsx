@@ -1,3 +1,4 @@
+import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
@@ -53,7 +54,7 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
 
   return (
     <AppShell email={email} width="max-w-4xl" nav={<OwnerNav current="customers" />}>
-      <Link href="/customers" className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline-offset-4 hover:underline">{t("back")}</Link>
+      <Link href="/customers" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-primary underline-offset-4 hover:underline"><ArrowRight className="size-4" aria-hidden />{t("back")}</Link>
       <PageHeader title={name} description={gone ? t("detail.anonymizedNote") : t("detail.since", { date: c.createdAt.slice(0, 10).split("-").reverse().join(".") })} />
       {gone ? null : (
         <CustomerContactCard

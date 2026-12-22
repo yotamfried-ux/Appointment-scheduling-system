@@ -74,7 +74,7 @@ export function PaymentDialog({ a, mode, onClose, onChanged }: { a: LabAppointme
       <DialogContent className="max-h-[92svh] overflow-y-auto sm:max-w-md" data-testid="payment-dialog">
         <DialogHeader>
           <DialogTitle>תשלום · {a.customer}</DialogTitle>
-          <DialogDescription>{a.service}{a.priceCents ? <> · מחיר <bdi>₪{nis(a.priceCents)}</bdi></> : null}</DialogDescription>
+          <DialogDescription>{a.service}{a.priceCents ? <> · מחיר <span className="whitespace-nowrap">{nis(a.priceCents)}{"\u00a0₪"}</span></> : null}</DialogDescription>
         </DialogHeader>
 
         {a.payments?.length ? (
@@ -83,7 +83,7 @@ export function PaymentDialog({ a, mode, onClose, onChanged }: { a: LabAppointme
               <li key={p.id} className="grid gap-1 p-3">
                 <div className="flex items-center justify-between gap-3">
                   <span className="font-medium">{KIND[p.kind]} · {METHOD[p.method]}</span>
-                  <span className={p.status === "paid" ? "font-semibold text-success" : "text-warning"}>{p.status === "paid" ? "שולם" : "ממתין"}{p.method === "package" ? null : <> · <bdi>₪{nis(p.amountCents)}</bdi></>}</span>
+                  <span className={p.status === "paid" ? "font-semibold text-success" : "text-warning"}>{p.status === "paid" ? "שולם" : "ממתין"}{p.method === "package" ? null : <> · <span className="whitespace-nowrap">{nis(p.amountCents)}{"\u00a0₪"}</span></>}</span>
                 </div>
                 {p.reference ? <p className="text-xs text-muted-foreground">אסמכתא <bdi>{p.reference}</bdi></p> : null}
                 {p.documentNumber || p.documentUrl ? <p className="flex items-center gap-1 text-xs"><FileText className="size-3.5" aria-hidden />{p.documentUrl ? <a href={p.documentUrl} target="_blank" rel="noopener noreferrer" className="font-medium text-primary underline underline-offset-4">מסמך {p.documentNumber}</a> : <>מסמך {p.documentNumber}</>}</p> : null}
@@ -103,7 +103,7 @@ export function PaymentDialog({ a, mode, onClose, onChanged }: { a: LabAppointme
               <div className="grid gap-1.5"><Label htmlFor={`${id}-s`}>{owed < (a.priceCents ?? 0) ? "יתרה אחרי מקדמה" : "סכום התור"}</Label><Input id={`${id}-s`} className="h-11" inputMode="decimal" dir="ltr" value={sum} onChange={(e) => setSum(e.target.value.replace(/[^\d.]/g, ""))} data-testid="pay-sum" /></div>
               <div className="grid gap-1.5"><Label htmlFor={`${id}-e`}>תוספת או טיפ</Label><Input id={`${id}-e`} className="h-11" inputMode="decimal" dir="ltr" value={extra} placeholder="0" onChange={(e) => setExtra(e.target.value.replace(/[^\d.]/g, ""))} data-testid="pay-extra" /></div>
             </div>
-            <p className="flex items-baseline justify-between border-t pt-3"><span className="text-sm text-muted-foreground">סך הכול</span><span className="text-3xl font-bold tracking-tight" data-testid="pay-total"><bdi>₪{Number.isFinite(total) ? nis(Math.round(total * 100)) : 0}</bdi></span></p>
+            <p className="flex items-baseline justify-between border-t pt-3"><span className="text-sm text-muted-foreground">סך הכול</span><span className="text-3xl font-bold tracking-tight" data-testid="pay-total"><span className="whitespace-nowrap">{Number.isFinite(total) ? nis(Math.round(total * 100)) : 0}{"\u00a0₪"}</span></span></p>
             {mode.connected ? (
               <Button type="button" className="h-12 text-base" disabled={!valid || busy !== null} onClick={() => void take("link")} data-testid="pay-link">{busy === "link" ? <Loader2 className="animate-spin" aria-hidden /> : <MessageCircle aria-hidden />}{open ? "שליחת קישור מעודכן בווטסאפ" : "שלח קישור לתשלום בווטסאפ"}</Button>
             ) : (

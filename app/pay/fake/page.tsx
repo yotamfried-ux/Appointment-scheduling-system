@@ -26,7 +26,7 @@ export default async function FakeProviderPage({ searchParams }: { searchParams:
   return (
     <main id="main" className="mx-auto grid min-h-svh max-w-sm content-center gap-4 px-4 text-center" data-testid="fake-provider">
       <h1 className="text-xl font-bold">ספק תשלומים לדוגמה</h1>
-      <p><bdi>₪{p.amountCents / 100}</bdi></p>
+      <p><span className="whitespace-nowrap">{p.amountCents / 100}{"\u00a0₪"}</span></p>
       <form action={pay}><Button type="submit" className="h-11 w-full" data-testid="fake-pay">תשלום</Button></form>
       <a href={back} className="text-sm underline" data-testid="fake-back">חזרה בלי לשלם</a>
     </main>

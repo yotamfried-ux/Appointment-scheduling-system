@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 import { PROVIDERS, providerInfo, recommend, type ProviderInfo } from "@/modules/payments/catalog";
 import type { ConnectionView } from "@/modules/payments/service";
 
-const FAKE: ProviderInfo = { id: "fake" as ProviderInfo["id"], name: "ספק בדיקה (פיתוח בלבד)", tagline: "לא קיים בייצור", monthly: "₪0", fee: "0%", estimate: "₪0", smallPrint: "", pros: ["לבדיקות"], cons: ["לא אמיתי"], wallets: false, documents: true, automatic: true, keyWhere: "כל ערך מתאים; bad נדחה.", fields: [{ key: "apiKey", label: "מפתח API", secret: true, help: "" }] };
+const FAKE: ProviderInfo = { id: "fake" as ProviderInfo["id"], name: "ספק בדיקה (פיתוח בלבד)", tagline: "לא קיים בייצור", monthly: "0\u00a0₪", fee: "0%", estimate: "0\u00a0₪", smallPrint: "", pros: ["לבדיקות"], cons: ["לא אמיתי"], wallets: false, documents: true, automatic: true, keyWhere: "כל ערך מתאים; bad נדחה.", fields: [{ key: "apiKey", label: "מפתח API", secret: true, help: "" }] };
 const errorText = (e: unknown) => (e instanceof ApiClientError && e.code !== "NETWORK" ? e.message : "אין חיבור לשרת. נסו שוב.");
 
 export function PaymentsHub({ initial, canEdit, automaticWhatsapp, keysReady, allowFake }: { initial: ConnectionView | null; canEdit: boolean; automaticWhatsapp: boolean; keysReady: boolean; allowFake: boolean }) {
@@ -53,7 +53,7 @@ export function PaymentsHub({ initial, canEdit, automaticWhatsapp, keysReady, al
       <section aria-labelledby="options" className="grid gap-4">
         <div>
           <h2 id="options" className="text-lg font-bold">1. בוחרים איך לגבות</h2>
-          <p className="text-sm text-muted-foreground">העלות המשוערת מחושבת לעסק עם 30 תורים בחודש ב-₪150, מחזור של ₪4,500. המחירים הם של הספקים ועשויים להשתנות.</p>
+          <p className="text-sm text-muted-foreground">העלות המשוערת מחושבת לעסק עם 30 תורים בחודש ב-150&nbsp;₪, מחזור של 4,500&nbsp;₪. המחירים הם של הספקים ועשויים להשתנות.</p>
         </div>
         <div className="grid gap-4 lg:grid-cols-3">
           {main.map((p) => <ProviderCard key={p.id} p={p} recommended={pick === p.id} popular={p.id === "grow" && !pick} connected={c?.provider === p.id} chosen={chosen === p.id} onChoose={() => choose(p.id)} onVideo={() => setVideo(p)} />)}
@@ -118,7 +118,7 @@ function Question({ text, value, onChange, id }: { text: string; value?: boolean
 function ProviderCard({ p, recommended, popular, connected, chosen, onChoose, onVideo }: { p: ProviderInfo; recommended: boolean; popular: boolean; connected: boolean; chosen: boolean; onChoose: () => void; onVideo?: () => void }) {
   const tag = connected ? "מחובר" : recommended ? "מומלץ עבורך" : popular ? "הנוח ביותר ללקוח" : null;
   return (
-    <article className={cn("relative flex flex-col gap-4 rounded-xl border bg-card p-5 transition-[box-shadow,border-color,transform] duration-300", recommended ? "border-primary shadow-pop motion-safe:-translate-y-1" : chosen && "border-primary")} data-testid={`provider-${p.id}`} data-recommended={recommended}>
+    <article className={cn("relative flex flex-col gap-4 rounded-xl border bg-card p-5 transition-[box-shadow,border-color] duration-300", recommended ? "border-primary shadow-pop" : chosen && "border-primary")} data-testid={`provider-${p.id}`} data-recommended={recommended}>
       {tag ? <span className={cn("absolute -top-3 start-4 rounded-full px-3 py-0.5 text-xs font-bold", connected ? "bg-primary text-primary-foreground" : "bg-highlight text-highlight-foreground")}>{tag}</span> : null}
       <header>
         <h3 className="text-base font-bold">{p.name}</h3>
@@ -138,9 +138,9 @@ function ProviderCard({ p, recommended, popular, connected, chosen, onChoose, on
         {p.cons.map((x) => <li key={x} className="flex items-start gap-2 text-muted-foreground"><Minus className="mt-0.5 size-4 shrink-0" aria-label="חיסרון:" />{x}</li>)}
       </ul>
       <div className="mt-auto grid gap-2">
-        {onVideo && p.video ? <Button type="button" variant="ghost" className="h-11 justify-start px-2 text-primary" onClick={onVideo} data-testid={`play-${p.id}`}><PlayCircle aria-hidden />הסבר ב-{p.video.seconds} שניות</Button> : null}
+        {onVideo && p.video ? <Button type="button" variant="ghost" className="h-11 justify-start px-0 text-primary has-[>svg]:px-0" onClick={onVideo} data-testid={`play-${p.id}`}><PlayCircle aria-hidden />הסבר ב-{p.video.seconds} שניות</Button> : null}
         <Button type="button" className="h-11" variant={recommended || chosen ? "default" : "outline"} aria-pressed={chosen} onClick={onChoose} data-testid={`choose-${p.id}`}>{connected ? "עריכת החיבור" : "בחירה"}</Button>
-        {p.priceUrl ? <a href={p.priceUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-1 px-2 text-xs text-muted-foreground underline-offset-4 hover:underline"><ExternalLink className="size-3" aria-hidden />למחירון של הספק</a> : null}
+        {p.priceUrl ? <a href={p.priceUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-1 text-xs text-muted-foreground underline-offset-4 hover:underline"><ExternalLink className="size-3" aria-hidden />למחירון של הספק</a> : <span aria-hidden className="hidden min-h-11 sm:block" />}
       </div>
     </article>
   );
@@ -192,7 +192,7 @@ function Setup({ p, c, keysReady, onSaved }: { p: ProviderInfo; c: ConnectionVie
         {p.fields.map((f) => (
           <div key={f.key} className={cn("grid content-start gap-1.5", link && "sm:col-span-2")}>
             <Label htmlFor={`${id}-${f.key}`}>{f.label}{f.optional ? <span className="font-normal text-muted-foreground"> (לא חובה)</span> : null}</Label>
-            <Input id={`${id}-${f.key}`} dir="ltr" type={f.secret ? "password" : "text"} autoComplete={f.secret ? "new-password" : "off"} spellCheck={false} maxLength={500} value={values[f.key] ?? ""} placeholder={c && !link ? "שמור ומוצפן. הקלידו רק כדי להחליף" : f.placeholder} onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))} aria-describedby={`${id}-${f.key}-h`} className="h-11 text-start" data-testid={`field-${f.key}`} />
+            <Input id={`${id}-${f.key}`} dir={c && !link && !values[f.key] ? "rtl" : "ltr"} type={f.secret ? "password" : "text"} autoComplete={f.secret ? "new-password" : "off"} spellCheck={false} maxLength={500} value={values[f.key] ?? ""} placeholder={c && !link ? "שמור ומוצפן. הקלידו רק כדי להחליף" : f.placeholder} onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))} aria-describedby={`${id}-${f.key}-h`} className="h-11 text-start" data-testid={`field-${f.key}`} />
             <p id={`${id}-${f.key}-h`} className="text-xs text-muted-foreground">{f.help}</p>
           </div>
         ))}

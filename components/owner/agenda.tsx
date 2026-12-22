@@ -292,14 +292,14 @@ export function OwnerAgenda() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {/* View Switcher: Daily | Weekly | Monthly */}
-          <div role="group" aria-label="תצוגת יומן" className="inline-flex rounded-lg border bg-card p-1">
+          <div role="group" aria-label="תצוגת יומן" className="inline-flex h-11 rounded-lg border bg-card p-1 max-sm:flex-1 max-sm:[&>button]:flex-1">
             <button
               type="button"
               onClick={() => setView("day")}
               aria-pressed={view === "day"}
               data-testid="view-day"
               className={cn(
-                "rounded-md px-3 py-1.5 text-xs font-semibold transition-colors",
+                "rounded-md px-3 text-xs max-sm:px-2 font-semibold transition-colors",
                 view === "day" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground",
               )}
             >
@@ -311,7 +311,7 @@ export function OwnerAgenda() {
               aria-pressed={view === "week"}
               data-testid="view-week"
               className={cn(
-                "rounded-md px-3 py-1.5 text-xs font-semibold transition-colors",
+                "rounded-md px-3 text-xs max-sm:px-2 font-semibold transition-colors",
                 view === "week" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground",
               )}
             >
@@ -323,7 +323,7 @@ export function OwnerAgenda() {
               aria-pressed={view === "month"}
               data-testid="view-month"
               className={cn(
-                "rounded-md px-3 py-1.5 text-xs font-semibold transition-colors",
+                "rounded-md px-3 text-xs max-sm:px-2 font-semibold transition-colors",
                 view === "month" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground",
               )}
             >
@@ -331,11 +331,11 @@ export function OwnerAgenda() {
             </button>
           </div>
 
-          <Button variant="outline" size="icon" aria-label={t("agenda.prev")} onClick={navPrev} data-testid="day-prev"><ChevronRight aria-hidden /></Button>
-          <Button variant="outline" disabled={agenda.date === agenda.today} onClick={() => go(agenda.today)} data-testid="day-today">{t("agenda.today")}</Button>
-          <Button variant="outline" size="icon" aria-label={t("agenda.next")} onClick={navNext} data-testid="day-next"><ChevronLeft aria-hidden /></Button>
-          <Input type="date" dir="ltr" className="h-11 w-auto text-start" aria-label={t("agenda.goTo")} value={agenda.date} onChange={(e) => e.target.value && go(e.target.value)} data-testid="day-input" />
-          <Button onClick={() => { dismissAllToasts(); setDialog({ open: true, time: "", date: agenda.date }); }} data-testid="new-appointment"><Plus aria-hidden />{t("agenda.newAppointment")}</Button>
+          <Button variant="outline" size="icon" className="size-11" aria-label={t("agenda.prev")} onClick={navPrev} data-testid="day-prev"><ChevronRight aria-hidden /></Button>
+          <Button variant="outline" className="h-11 max-sm:px-3" disabled={agenda.date === agenda.today} onClick={() => go(agenda.today)} data-testid="day-today">{t("agenda.today")}</Button>
+          <Button variant="outline" size="icon" className="size-11" aria-label={t("agenda.next")} onClick={navNext} data-testid="day-next"><ChevronLeft aria-hidden /></Button>
+          <Input type="date" dir="ltr" className="h-11 w-auto text-start max-sm:min-w-0 max-sm:flex-1" aria-label={t("agenda.goTo")} value={agenda.date} onChange={(e) => e.target.value && go(e.target.value)} data-testid="day-input" />
+          <Button className="h-11" onClick={() => { dismissAllToasts(); setDialog({ open: true, time: "", date: agenda.date }); }} data-testid="new-appointment"><Plus aria-hidden />{t("agenda.newAppointment")}</Button>
         </div>
       </div>
 
@@ -605,7 +605,7 @@ export function OwnerAgenda() {
                 <h3 className="text-base font-bold">{formatDayLabel(agenda.date)}</h3>
                 <p className="mt-0.5 text-xs text-muted-foreground">
                   {windows.length
-                    ? `שעות פעילות: ${windows.map((w) => `${fmt(w.from)}–${fmt(w.to)}`).join(" · ")}`
+                    ? <>שעות פעילות: {windows.map((w, i) => <span key={w.from}>{i ? " · " : null}<bdi dir="ltr">{fmt(w.from)}–{fmt(w.to)}</bdi></span>)}</>
                     : "סגור לפי שעות הפעילות"}
                 </p>
               </div>

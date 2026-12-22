@@ -295,32 +295,69 @@
   margin-inline: auto;
 }
 @utility marker {
-  background-image: linear-gradient(transparent 68%, color-mix(in oklab, var(--highlight) var(--marker, 70%), transparent) 68% 94%, transparent 94%);
+  background: linear-gradient(transparent 68%, color-mix(in oklab, var(--highlight) var(--marker, 70%), transparent) 68% 94%, transparent 94%) right / 100% 100% no-repeat;
+  box-decoration-break: clone;
+}
+/* A wide table on a laptop; on anything narrower each row is a card and each cell says which column it is (data-label), so nothing needs sideways scrolling. */
+@utility stacked {
+  @media (width < 64rem) {
+    & thead { display: none; }
+    &, & tbody, & tr { display: block; }
+    & tr { padding: 0.75rem 1rem; border: 1px solid var(--border); border-radius: 0.75rem; }
+    & tr + tr { margin-top: 0.75rem; }
+    & td { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; padding: 0.3rem 0; text-align: end; overflow-wrap: anywhere; }
+    & td > * { min-width: 0; }
+    & td::before { content: attr(data-label); flex: none; color: var(--muted-foreground); font: 400 0.75rem var(--font-sans, inherit); }
+    & td:not([data-label]) { justify-content: center; }
+  }
 }
 @utility press {
   transition: transform 180ms var(--ease-spring), background-color 150ms, box-shadow 200ms;
   &:active { transform: scale(0.96); }
 }
 @layer components {
-  .orb { position: absolute; border-radius: 9999px; pointer-events: none; animation: orb 14s ease-in-out infinite alternate; }
+  .orb { position: absolute; border-radius: 9999px; pointer-events: none; animation: orb 4.8s var(--ease-out) backwards; } /* settles: nothing on the page moves by itself for more than five seconds (WCAG 2.2.2) */
   .word-in { display: inline-block; animation: word-in 700ms var(--ease-out) backwards; animation-delay: var(--at, 0s); }
   .land-in { animation: land-in 620ms var(--ease-spring) backwards; animation-delay: var(--at, 0s); }
-  /* Moves with the scroll, never fades: the text is readable at every moment, and without support or with reduced motion it simply stands in place. */
+  .land-ring { animation: land-in 620ms var(--ease-spring) var(--at, 0s) backwards, ring-once 1.1s var(--ease-out) calc(var(--at, 0s) + 300ms); }
+
+  /* Scenes (components/landing/motion.tsx). Everything starts at the right and moves with the reading. Text only moves, it never fades: it is readable in every frame. */
+  [data-scene] { --step: 110ms; }
+  [data-scene] .s-rise { transition: transform 750ms var(--ease-out) calc(var(--i, 0) * var(--step)); }
+  [data-scene] .s-side { transition: transform 700ms var(--ease-out) calc(var(--i, 0) * var(--step)); }
+  [data-scene] .s-pop { transition: transform 480ms var(--ease-spring) calc(var(--i, 0) * var(--step) + 260ms); }
+  [data-scene] .s-line { transition: transform calc(var(--len, 8) * var(--step)) linear calc(var(--i, 0) * var(--step)); transform-origin: right; }
+  [data-scene] .s-drop { transition: transform calc(var(--len, 8) * var(--step)) linear calc(var(--i, 0) * var(--step)); transform-origin: top; }
+  [data-scene] .marker { transition: background-size 900ms var(--ease-out) 200ms; }
+  .s-wipe { position: relative; isolation: isolate; }
+  .s-wipe::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--accent); transform-origin: right; transition: transform 800ms var(--ease-out) calc(var(--i, 0) * var(--step, 0ms)); }
+  [data-scene="wait"] :is(.s-rise, .s-side, .s-pop, .s-line, .s-drop, .marker), [data-scene="wait"] .s-wipe::before { transition: none; }
+  [data-scene="wait"] .s-rise { transform: translateY(32px); }
+  [data-scene="wait"] .s-side { transform: translateX(26px); }
+  [data-scene="wait"] .s-pop { transform: scale(0); }
+  [data-scene="wait"] .s-line { transform: scaleX(0); }
+  [data-scene="wait"] .s-wipe::before { transform: scaleX(0); }
+  [data-scene="wait"] .s-drop { transform: scaleY(0); }
+  [data-scene="wait"] .marker { background-size: 0% 100%; }
+
+  .page-progress { transform: scaleX(0); transform-origin: right; }
   @media (prefers-reduced-motion: no-preference) {
-    @supports (animation-timeline: view()) {
-      .scroll-rise { animation: scroll-rise linear backwards; animation-timeline: view(); animation-range: entry 0% cover 32%; }
-      .scroll-fill { animation: scroll-fill linear both; animation-timeline: view(); animation-range: entry 60% cover 55%; transform-origin: top; }
+    html:has(.page-progress) { scroll-behavior: smooth; }
+    @supports (animation-timeline: scroll()) {
       .page-progress { animation: page-progress linear both; animation-timeline: scroll(); }
     }
+    @supports selector(::details-content) {
+      .faq { interpolate-size: allow-keywords; }
+      .faq::details-content { block-size: 0; overflow: clip; transition: block-size 320ms var(--ease-out), content-visibility 320ms allow-discrete; }
+      .faq[open]::details-content { block-size: auto; }
+    }
   }
-  .page-progress { transform: scaleX(0); transform-origin: right; }
 }
-@keyframes orb { to { transform: translate3d(-6%, 9%, 0) scale(1.12); } }
+@keyframes orb { from { transform: translate3d(-10%, 14%, 0) scale(0.8); } }
+@keyframes ring-once { from { box-shadow: 0 0 0 0 color-mix(in oklab, var(--highlight) 70%, transparent); } to { box-shadow: 0 0 0 16px transparent; } }
 /* Text appears at full colour and then moves: a half-faded word is a word some people cannot read. */
 @keyframes word-in { 0% { transform: translateY(0.45em); filter: blur(8px); opacity: 0; } 1% { opacity: 1; } }
 @keyframes land-in { 0% { transform: translateY(14px) scale(0.92); opacity: 0; } 1% { opacity: 1; } }
-@keyframes scroll-rise { from { transform: translateY(var(--rise, 36px)); } }
-@keyframes scroll-fill { from { transform: scaleY(0); } }
 @keyframes page-progress { to { transform: scaleX(1); } }
 @keyframes tori-wave {
   0%, 100% { transform: rotate(0deg); }

@@ -41,6 +41,7 @@ export default async function DashboardPage() {
     { href: "/settings/booking", title: ts("booking"), desc: "קישור ההזמנה, תנאי ביטול ומדיניות אי-הגעות" },
     { href: "/settings/payments", title: ts("payments"), desc: "חיבור הסליקה שלכם, מקדמות וקבלות" },
     { href: "/settings/billing", title: t("settingsBilling"), desc: "סטטוס תקופת הניסיון ומסלול המנוי" },
+    { href: "/settings/security", title: ts("security"), desc: "אימות דו-שלבי והגנה על הכניסה" },
     { href: "/settings/account", title: ts("account"), desc: "ייצוא נתונים לאקסל וניהול החשבון" },
   ];
 
@@ -86,12 +87,12 @@ export default async function DashboardPage() {
       </dl>
       <section aria-label={t("settingsNav")} className="space-y-3 pt-2">
         <h2 className="text-base font-semibold text-foreground">{t("settingsNav")}</h2>
-        <nav aria-label={t("settingsNav")} className="grid grid-cols-2 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <nav aria-label={t("settingsNav")} className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {settingsCards.map((item) => (
             <Link
               key={item.href}
               href={item.href}
-              className="group flex flex-col justify-between rounded-xl border bg-card p-4 transition-[transform,border-color,box-shadow] duration-200 last:max-lg:col-span-2 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-pop"
+              className="group flex flex-col justify-between rounded-xl border bg-card p-4 transition-[transform,border-color,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-pop"
             >
               <span className="text-base font-bold text-foreground group-hover:text-primary">{item.title}</span>
               <span className="mt-1 text-sm text-muted-foreground">{item.desc}</span>

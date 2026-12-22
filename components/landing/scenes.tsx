@@ -2,6 +2,7 @@ import { BadgeCheck, CalendarCheck, Check, FileText, MessageCircle, Smartphone }
 import type { CSSProperties } from "react";
 
 // Moving pictures of the product, plain markup and CSS. Decorative (the text beside each says the same), with no invented customers, results or numbers.
+const nth = (i: number, len = 1) => ({ "--i": i, "--len": len }) as CSSProperties;
 const at = (s: number) => ({ "--at": `${s}s` }) as CSSProperties;
 
 /** The day fills itself: a customer picks an hour on the phone, and the owner's calendar takes it. */
@@ -18,7 +19,7 @@ export function DayFills() {
       <div className="rounded-[1.4rem] bg-card p-4 text-foreground shadow-pop sm:p-5">
         <div className="flex items-center justify-between border-b pb-3">
           <span className="text-sm font-bold">היום ביומן</span>
-          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-primary"><span className="size-2 rounded-full bg-primary motion-safe:animate-pulse" />מתעדכן לבד</span>
+          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-primary"><span className="size-2 rounded-full bg-primary motion-safe:animate-pulse [animation-iteration-count:2]!" />מתעדכן לבד</span>
         </div>
         <ol className="mt-3 grid gap-2 text-sm">
           {rows.map((r) => (
@@ -34,7 +35,7 @@ export function DayFills() {
           ))}
         </ol>
       </div>
-      <div style={at(2.0)} className="land-in absolute bottom-0 start-3 flex max-w-[calc(100%-1.5rem)] items-center gap-2.5 rounded-2xl bg-card px-4 py-3 text-sm font-medium text-foreground shadow-pop">
+      <div style={at(2.0)} className="land-ring absolute bottom-0 start-3 flex max-w-[calc(100%-1.5rem)] items-center gap-2.5 rounded-2xl bg-card px-4 py-3 text-sm font-medium text-foreground shadow-pop">
         <Smartphone className="size-5 shrink-0 text-primary" />
         <span>לקוח בחר 11:00 ואישר<span className="block text-xs font-normal text-muted-foreground">אתם לא עניתם לאף הודעה</span></span>
       </div>
@@ -50,12 +51,15 @@ export function PaymentStory() {
     { icon: FileText, title: "הקבלה הופקה ונשלחה", sub: "והתור סומן ״שולם״ ביומן" },
   ];
   return (
-    <ol aria-hidden className="relative mx-auto grid w-full max-w-md gap-3">
+    <ol aria-hidden data-scene className="mx-auto grid w-full max-w-md lg:max-w-none">
       {steps.map((s, i) => (
-        <li key={s.title} style={{ "--rise": `${14 + i * 14}px` } as CSSProperties} className="scroll-rise flex items-center gap-3 rounded-2xl border bg-card p-4 shadow-card">
-          <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-foreground"><s.icon className="size-5" /></span>
-          <span className="min-w-0 flex-1 text-sm font-bold">{s.title}<span className="block text-xs font-normal text-muted-foreground">{s.sub}</span></span>
-          <Check className="size-5 shrink-0 text-primary" />
+        <li key={s.title} className="relative pb-5 last:pb-0">
+          {i < steps.length - 1 ? <span className="absolute start-[2.3125rem] bottom-0 h-5 w-0.5 bg-border"><span style={nth(i * 7 + 5, 2)} className="s-drop block h-full bg-primary" /></span> : null}
+          <div style={nth(i * 7)} className="s-rise flex items-center gap-3 rounded-2xl border bg-card p-4 shadow-card">
+            <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-foreground"><s.icon className="size-5" /></span>
+            <span className="min-w-0 flex-1 text-sm font-bold">{s.title}<span className="block text-xs font-normal text-muted-foreground">{s.sub}</span></span>
+            <span style={nth(i * 7 + 3)} className="s-pop flex size-7 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground"><Check className="size-4" /></span>
+          </div>
         </li>
       ))}
     </ol>

@@ -64,7 +64,7 @@ async function settle(c: BillingCharge, outcome: "paid" | "failed" | "uncertain"
 /** Money whose fate we do not know is a person's job, not a retry's (BIL-14). */
 async function alertOwner(c: BillingCharge, why: string) {
   console.error(JSON.stringify({ level: "error", msg: "subscription charge needs a person", charge: c.id, kind: c.kind, why }));
-  const text = `חיוב מנוי דורש בדיקה ידנית ב-SUMIT.\nעסק: ${c.businessName}\nסכום: ₪${c.amountCents / 100}\nמזהה חיוב (ExternalIdentifier): ${c.id}\nמצב: ${why}\nההנחיות: docs/runbooks/billing.md`;
+  const text = `חיוב מנוי דורש בדיקה ידנית ב-SUMIT.\nעסק: ${c.businessName}\nסכום: ${c.amountCents / 100} ₪\nמזהה חיוב (ExternalIdentifier): ${c.id}\nמצב: ${why}\nההנחיות: docs/runbooks/billing.md`;
   await emailProvider()
     .send({ to: platformAdminEmail(), subject: "חיוב מנוי דורש בדיקה", text, html: `<div dir="rtl">${text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/\n/g, "<br>")}</div>`, idempotencyKey: `charge-${c.id}-${c.attempts}-${why}`, attempt: 1 })
     .catch(() => undefined);

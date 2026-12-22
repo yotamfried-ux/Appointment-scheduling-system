@@ -26,7 +26,7 @@ export async function PayPage({ token, returned = false }: { token: string; retu
         <div className="bg-hero px-6 py-7 text-center text-hero-foreground">
           <p className="text-sm opacity-85">{p.businessName}</p>
           <h1 className="mt-1 text-lg font-semibold">{title}</h1>
-          <p className="mt-3 text-5xl font-bold tracking-tight" data-testid="pay-amount"><bdi>₪{nis(p.amountCents)}</bdi></p>
+          <p className="mt-3 text-5xl font-bold tracking-tight" data-testid="pay-amount"><span className="whitespace-nowrap">{nis(p.amountCents)}{"\u00a0₪"}</span></p>
         </div>
         <dl className="divide-y px-6 text-sm">
           {p.serviceName ? <Row label="שירות" value={p.serviceName} /> : p.kind === "package" ? <Row label="פירוט" value={p.description} /> : null}

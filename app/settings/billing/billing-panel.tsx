@@ -206,7 +206,7 @@ export function BillingPanel({ initial, timezone }: { initial: BillingView; time
           <ul className="divide-y rounded-lg border bg-card text-sm" data-testid="billing-invoices">
             {b.charges.map((c) => (
               <li key={c.id} className="flex min-h-12 flex-wrap items-center justify-between gap-3 px-4 py-2">
-                <span><bdi>{day(c.paidAt, timezone)}</bdi> · <bdi>₪{c.amountCents / 100}</bdi></span>
+                <span><bdi>{day(c.paidAt, timezone)}</bdi> · <span className="whitespace-nowrap">{c.amountCents / 100}{"\u00a0₪"}</span></span>
                 {c.documentUrl ? <a href={c.documentUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center font-medium text-primary underline underline-offset-4">חשבונית {c.documentNumber}</a> : <span className="text-muted-foreground">{c.documentNumber ? `חשבונית ${c.documentNumber}` : "החשבונית נשלחה במייל"}</span>}
               </li>
             ))}
