@@ -22,6 +22,7 @@ export function BillingPanel({ initial, timezone }: { initial: BillingView; time
   const [manual, setManual] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [leaving, setLeaving] = useState(false);
+  const [asking, setAsking] = useState<string | null>(null); // an upgrade charges the saved card at once: never on a single tap
   // BIL-04: coming back from the payment page proves nothing. We wait for the webhook to change the state, and say so.
   const [waiting, setWaiting] = useState<"processing" | "late" | null>(returned ? "processing" : null);
   const baseline = useRef(signature(initial));
@@ -182,8 +183,14 @@ export function BillingPanel({ initial, timezone }: { initial: BillingView; time
                 </ul>
                 {isCurrent && !(b.status === "trialing" && b.providerName === "sumit") ? (
                   <Button variant="outline" disabled>{t("thisPlan")}</Button>
+                ) : b.canManage && asking === p.id ? (
+                  <div role="group" aria-label="אישור השדרוג" className="grid gap-2">
+                    <p className="text-sm">ההפרש על הימים שנותרו עד החיוב הבא יחויב עכשיו בכרטיס השמור.</p>
+                    <Button disabled={busy !== null} onClick={() => { setAsking(null); void choose(p.id); }} data-testid={`confirm-${p.id}`}>לאשר ולחייב</Button>
+                    <Button variant="ghost" onClick={() => setAsking(null)}>לא עכשיו</Button>
+                  </div>
                 ) : b.canManage && !running ? (
-                  <Button variant={upgrade ? "default" : "outline"} disabled={busy !== null} onClick={() => choose(p.id)} data-testid={`choose-${p.id}`}>{b.status === "trialing" || b.state === "degraded" ? "הפעלת המנוי" : upgrade ? t("chooseUpgrade") : t("chooseDowngrade")}</Button>
+                  <Button variant={upgrade ? "default" : "outline"} disabled={busy !== null} onClick={() => (upgrade && b.provider === "sumit" && b.status === "active" ? setAsking(p.id) : choose(p.id))} data-testid={`choose-${p.id}`}>{b.status === "trialing" || b.state === "degraded" ? "הפעלת המנוי" : upgrade ? t("chooseUpgrade") : t("chooseDowngrade")}</Button>
                 ) : null}
               </li>
             );

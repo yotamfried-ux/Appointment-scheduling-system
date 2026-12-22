@@ -89,7 +89,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
               <li key={c.id}>
                 <Link href={`/customers/${c.id}`} className="grid gap-2 p-4 hover:bg-accent/50 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)] sm:items-center" data-testid="customer-row">
                   <div className="min-w-0">
-                    <p className="truncate font-semibold">{c.anonymized ? t("anonymizedName") : c.fullName}</p>
+                    <p className="font-semibold [overflow-wrap:anywhere]">{c.anonymized ? t("anonymizedName") : c.fullName}</p>
                     <p className="text-sm text-muted-foreground">{c.anonymized ? "" : <bdi dir="ltr">{formatPhone(c.phone)}</bdi>}</p>
                     <div className="mt-1 flex flex-wrap gap-1.5">
                       {c.upcoming > 0 ? <Badge variant="secondary">{t("upcoming", { count: c.upcoming })}</Badge> : null}

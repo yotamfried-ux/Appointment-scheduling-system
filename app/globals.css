@@ -289,6 +289,39 @@
     box-shadow: 0 0 0 3px color-mix(in oklab, var(--primary) 28%, transparent);
   }
 }
+/* ---- The public page (docs/plans/stage-17): one dark stage, one warm accent, movement that never hides text ---- */
+@utility wrap {
+  width: min(72rem, 100% - 2rem);
+  margin-inline: auto;
+}
+@utility marker {
+  background-image: linear-gradient(transparent 68%, color-mix(in oklab, var(--highlight) var(--marker, 70%), transparent) 68% 94%, transparent 94%);
+}
+@utility press {
+  transition: transform 180ms var(--ease-spring), background-color 150ms, box-shadow 200ms;
+  &:active { transform: scale(0.96); }
+}
+@layer components {
+  .orb { position: absolute; border-radius: 9999px; pointer-events: none; animation: orb 14s ease-in-out infinite alternate; }
+  .word-in { display: inline-block; animation: word-in 700ms var(--ease-out) backwards; animation-delay: var(--at, 0s); }
+  .land-in { animation: land-in 620ms var(--ease-spring) backwards; animation-delay: var(--at, 0s); }
+  /* Moves with the scroll, never fades: the text is readable at every moment, and without support or with reduced motion it simply stands in place. */
+  @media (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: view()) {
+      .scroll-rise { animation: scroll-rise linear backwards; animation-timeline: view(); animation-range: entry 0% cover 32%; }
+      .scroll-fill { animation: scroll-fill linear both; animation-timeline: view(); animation-range: entry 60% cover 55%; transform-origin: top; }
+      .page-progress { animation: page-progress linear both; animation-timeline: scroll(); }
+    }
+  }
+  .page-progress { transform: scaleX(0); transform-origin: right; }
+}
+@keyframes orb { to { transform: translate3d(-6%, 9%, 0) scale(1.12); } }
+/* Text appears at full colour and then moves: a half-faded word is a word some people cannot read. */
+@keyframes word-in { 0% { transform: translateY(0.45em); filter: blur(8px); opacity: 0; } 1% { opacity: 1; } }
+@keyframes land-in { 0% { transform: translateY(14px) scale(0.92); opacity: 0; } 1% { opacity: 1; } }
+@keyframes scroll-rise { from { transform: translateY(var(--rise, 36px)); } }
+@keyframes scroll-fill { from { transform: scaleY(0); } }
+@keyframes page-progress { to { transform: scaleX(1); } }
 @keyframes tori-wave {
   0%, 100% { transform: rotate(0deg); }
   50% { transform: rotate(-18deg); }

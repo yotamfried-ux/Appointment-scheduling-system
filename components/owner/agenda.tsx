@@ -396,8 +396,8 @@ export function OwnerAgenda() {
               <p className="rounded-lg border bg-card p-6 text-center text-sm text-muted-foreground" data-testid="no-appointments">{t("agenda.noAppointments")}</p>
             )}
           </section>
-          <div className={cn("grid gap-6", inbox.length > 0 && "order-first xl:order-none")}>
-            <section aria-labelledby="overview-title" className="grid gap-3">
+          <div className="contents xl:grid xl:gap-6">
+            <section aria-labelledby="overview-title" className="grid min-w-0 gap-3">
               <h3 id="overview-title" className="text-base font-semibold">{t("today.overview")}</h3>
               <div className="rounded-xl border bg-card p-4">
                 {windows.length ? (
@@ -412,7 +412,8 @@ export function OwnerAgenda() {
                 )}
               </div>
             </section>
-            <ApprovalsPanel appointments={inbox} onAction={onApproval} busyIds={busy} />
+            {/* on a phone: what waits for an answer, then the day itself, then the rest */}
+            <div className={cn("min-w-0", inbox.length > 0 && "max-xl:order-first")}><ApprovalsPanel appointments={inbox} onAction={onApproval} busyIds={busy} /></div>
             <WaitlistPanel
               entries={agenda.waitlist}
               settings={agenda.settings}
@@ -559,14 +560,14 @@ export function OwnerAgenda() {
                     data-testid={`month-cell-${day.date}`}
                     className={cn(
                       "flex min-h-24 flex-col items-stretch justify-between p-2 text-start transition hover:bg-muted/40 sm:min-h-28 sm:p-2.5",
-                      !inMonth && "opacity-45",
+                      !inMonth && "bg-muted text-muted-foreground",
                       isSelected && "bg-primary/10 ring-1 ring-inset ring-primary",
                     )}
                   >
-                    <div className="flex w-full items-center justify-between gap-1">
+                    <div className="flex w-full flex-col items-start justify-between gap-1 sm:flex-row sm:items-center">
                       <span
                         className={cn(
-                          "inline-flex size-6 items-center justify-center rounded-full text-xs font-bold tabular-nums",
+                          "inline-flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-bold tabular-nums",
                           isToday && "bg-primary text-primary-foreground",
                         )}
                       >
@@ -581,7 +582,7 @@ export function OwnerAgenda() {
                       ) : null}
                     </div>
 
-                    <div className="mt-1.5 grid w-full gap-1">
+                    <div className="mt-1.5 hidden w-full gap-1 sm:grid">
                       {activeAppts.slice(0, 2).map((a) => (
                         <div key={a.id} className="truncate rounded border bg-background px-1.5 py-0.5 text-[11px] leading-tight">
                           <bdi className="font-semibold tabular-nums">{fmt(a.start)}</bdi> {a.customer}

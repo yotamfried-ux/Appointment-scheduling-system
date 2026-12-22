@@ -44,7 +44,9 @@ export default defineConfig({
         PAYMENTS_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString("base64"),
         CRON_SECRET: "browser-tests-cron-secret",
         EMAIL_PROVIDER: "fake",
-        BILLING_PROVIDER: "fake",
+        BILLING_PROVIDER: "sumit", // placeholder keys: no test here presses a button that would reach SUMIT
+        SUMIT_COMPANY_ID: "1",
+        SUMIT_API_KEY: "browser-tests",
         BILLING_WEBHOOK_SECRET: "browser-tests-billing",
         LEGAL_GATE: "off",
       },

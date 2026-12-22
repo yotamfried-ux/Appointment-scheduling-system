@@ -96,18 +96,18 @@ export function DaySchedule({
                     <button
                       type="button"
                       onClick={() => onSelectAppointment(a)}
-                      className="truncate font-semibold text-start hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
+                      className="min-w-0 font-semibold text-start [overflow-wrap:anywhere] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
                       data-testid={`open-detail-${a.id}`}
                     >
                       {a.customer}
                     </button>
                   ) : (
-                    <span className="truncate font-semibold">{a.customer}</span>
+                    <span className="font-semibold [overflow-wrap:anywhere]">{a.customer}</span>
                   )}
                   <ModalityBadge location={a.location} data-testid={`modality-${a.id}`} />
                   {isNow ? <span className="shrink-0 rounded-full bg-primary px-2 py-0.5 text-[11px] font-semibold text-primary-foreground">{t("owner.today.now")}</span> : null}
                 </div>
-                <p className="truncate text-sm text-muted-foreground">
+                <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">
                   {showPerson && a.personName ? <span data-testid={`person-of-${a.id}`} className="font-medium text-foreground">{a.personName} · </span> : null}
                   {a.service}
                   {a.manual ? <> · {t("owner.agenda.manualTag")}</> : null}

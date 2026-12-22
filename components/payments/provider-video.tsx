@@ -7,7 +7,7 @@ export function ProviderVideo({ p }: { p: ProviderInfo }) {
   if (!p.video) return null;
   const visuals = [
     <div key="who" className="flex items-center justify-center gap-4">
-      <span className="grid size-14 place-items-center rounded-2xl bg-white/10"><Store className="size-7" aria-hidden /></span>
+      <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-white/10"><Store className="size-7" aria-hidden /></span>
       <div>
         <p className="text-sm opacity-80">{p.name}</p>
         <p className="text-2xl font-bold text-balance">{p.monthly}</p>

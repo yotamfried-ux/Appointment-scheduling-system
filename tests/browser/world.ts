@@ -72,7 +72,7 @@ export async function fits(page: Page, where: string) {
       .filter((e) => {
         const r = e.getBoundingClientRect();
         const cs = getComputedStyle(e);
-        return r.left < -1 || r.right > w + 1 || (e.scrollWidth > e.clientWidth + 1 && ["auto", "scroll"].includes(cs.overflowX));
+        return r.left < -1 || r.right > w + 1 || (e.scrollWidth > e.clientWidth + 1 && (["auto", "scroll"].includes(cs.overflowX) || cs.textOverflow === "ellipsis"));
       })
       .slice(0, 5)
       .map((e) => `${e.tagName}.${String(e.className).slice(0, 60)}: "${(e.textContent ?? "").trim().slice(0, 40)}"`);

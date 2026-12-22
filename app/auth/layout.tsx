@@ -18,7 +18,7 @@ export default async function AuthLayout({ children }: { children: React.ReactNo
           {children}
         </main>
       </div>
-      <aside className="dark relative hidden bg-background text-foreground lg:flex lg:flex-col lg:justify-between lg:px-14 lg:py-12" aria-label={t("aside")}>
+      <aside className="dark relative hidden bg-hero text-hero-foreground lg:flex lg:flex-col lg:justify-between lg:px-14 lg:py-12" aria-label={t("aside")}>
         <div className="mx-auto flex w-full max-w-lg flex-1 flex-col justify-between">
           <p className="text-sm font-medium text-muted-foreground">{t("eyebrow")}</p>
           <div className="grid gap-10">

@@ -25,7 +25,7 @@ export function SettingsNav() {
         {ITEMS.map((i) => {
           const active = path === i.href;
           return (
-            <li key={i.href}>
+            <li key={i.href} className="max-[419px]:last:col-span-3">
               <Link
                 href={i.href}
                 aria-current={active ? "page" : undefined}
