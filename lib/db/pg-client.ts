@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import "server-only";
-import { Pool, type PoolClient, type QueryResult } from "pg";
+import { Pool, types as pgTypes, type PoolClient, type QueryResult } from "pg";
+import { compileOrder, compileSelect, parseLogic, quoteColumnRef, quoteIdent } from "@/lib/db/pg-select";
 import {
   notMigratedError,
   type DbError,
@@ -18,24 +19,6 @@ export type PgTxRunner = <T>(
   work: (client: Pick<PoolClient, "query">) => Promise<T>,
   signal?: AbortSignal,
 ) => Promise<T>;
-
-const IDENT_RE = /^[a-zA-Z_][a-zA-Z0-9_]*$/;
-
-function quoteIdent(name: string): string {
-  if (!IDENT_RE.test(name)) {
-    throw new Error(`Invalid SQL identifier: ${name}`);
-  }
-  return `"${name}"`;
-}
-
-function quoteColumnRef(col: string): string {
-  const trimmed = col.trim();
-  if (trimmed === "*") return "*";
-  return trimmed
-    .split(".")
-    .map((part) => (part === "*" ? "*" : quoteIdent(part)))
-    .join(".");
-}
 
 function toDbError(err: unknown): DbError {
   if (err && typeof err === "object") {
@@ -70,6 +53,24 @@ export function getServiceDatabaseUrl(): string | undefined {
   return url && url.length > 0 ? url : getDatabaseUrl();
 }
 
+// The services were written against JSON rows: timestamps are ISO strings, dates are plain `YYYY-MM-DD` (a JS Date would shift them by the
+// server's time zone), counters and sums are numbers. node-postgres returns Date objects and strings by default.
+const { DATE, TIMESTAMP, TIMESTAMPTZ, INT8, NUMERIC } = pgTypes.builtins;
+const iso = (oid: number) => (v: string) => {
+  const d = (pgTypes.getTypeParser(oid) as (v: string) => Date | number)(v);
+  return d instanceof Date ? d.toISOString() : v;
+};
+const PARSERS = new Map<number, (v: string) => unknown>([
+  [DATE, (v) => v],
+  [TIMESTAMP, iso(TIMESTAMP)],
+  [TIMESTAMPTZ, iso(TIMESTAMPTZ)],
+  [INT8, Number],
+  [NUMERIC, Number],
+]);
+export const jsonLikeTypes = {
+  getTypeParser: (oid: number, format?: "text" | "binary") => (format !== "binary" && PARSERS.get(oid)) || pgTypes.getTypeParser(oid, format as "text"),
+} as unknown as typeof pgTypes;
+
 const pools = new Map<string, Pool>();
 const servicePools = new Map<string, Pool>();
 
@@ -78,6 +79,7 @@ function getOrCreatePool(cache: Map<string, Pool>, connectionString: string): Po
   if (!pool) {
     pool = new Pool({
       connectionString,
+      types: jsonLikeTypes,
       max: Number(process.env.PG_POOL_MAX ?? 10),
       idleTimeoutMillis: 30_000,
       connectionTimeoutMillis: 5_000,
@@ -201,69 +203,6 @@ interface FilterClause {
   sql: (addParam: (v: unknown) => string) => string;
 }
 
-function parseSelectList(columns?: string): string {
-  if (!columns || columns.trim() === "" || columns.trim() === "*") {
-    return "*";
-  }
-  // Support basic comma-separated column names (ignoring nested PostgREST join expressions)
-  const parts = columns
-    .split(",")
-    .map((p) => p.trim())
-    .filter((p) => p.length > 0 && !p.includes("(") && !p.includes(")"));
-  if (parts.length === 0) return "*";
-  return parts
-    .map((part) => {
-      const aliasMatch = part.match(/^([a-zA-Z_][a-zA-Z0-9_]*)\s*:\s*([a-zA-Z_][a-zA-Z0-9_]*)$/);
-      if (aliasMatch) {
-        return `${quoteIdent(aliasMatch[2])} AS ${quoteIdent(aliasMatch[1])}`;
-      }
-      return quoteColumnRef(part);
-    })
-    .join(", ");
-}
-
-function parseOrExpression(expr: string, addParam: (v: unknown) => string): string {
-  const branches = expr
-    .split(",")
-    .map((b) => b.trim())
-    .filter(Boolean);
-  const sqlBranches = branches.map((b) => {
-    const parts = b.split(".");
-    if (parts.length < 3) {
-      throw new Error(`Unsupported .or() filter clause: ${b}`);
-    }
-    const [col, op, ...rest] = parts;
-    const rawVal = rest.join(".");
-    const qCol = quoteColumnRef(col);
-    switch (op) {
-      case "eq":
-        return `${qCol} = ${addParam(rawVal)}`;
-      case "neq":
-        return `${qCol} <> ${addParam(rawVal)}`;
-      case "gt":
-        return `${qCol} > ${addParam(rawVal)}`;
-      case "gte":
-        return `${qCol} >= ${addParam(rawVal)}`;
-      case "lt":
-        return `${qCol} < ${addParam(rawVal)}`;
-      case "lte":
-        return `${qCol} <= ${addParam(rawVal)}`;
-      case "like":
-        return `${qCol} LIKE ${addParam(rawVal)}`;
-      case "ilike":
-        return `${qCol} ILIKE ${addParam(rawVal)}`;
-      case "is":
-        if (rawVal.toLowerCase() === "null") return `${qCol} IS NULL`;
-        if (rawVal.toLowerCase() === "true") return `${qCol} IS TRUE`;
-        if (rawVal.toLowerCase() === "false") return `${qCol} IS FALSE`;
-        return `${qCol} IS NOT DISTINCT FROM ${addParam(rawVal)}`;
-      default:
-        throw new Error(`Unsupported .or() operator: ${op}`);
-    }
-  });
-  return `(${sqlBranches.join(" OR ")})`;
-}
-
 class PgTableQueryBuilder<T = any[]> implements DbQueryBuilder<T> {
   private readonly schemaName: string;
   private readonly relationName: string;
@@ -280,6 +219,7 @@ class PgTableQueryBuilder<T = any[]> implements DbQueryBuilder<T> {
   private limitVal?: number;
   private offsetVal?: number;
   private signal?: AbortSignal;
+  private buildError?: unknown;
   private mode: "many" | "single" | "maybeSingle" | "csv" = "many";
 
   constructor(schemaName: string, relationName: string, runTx: PgTxRunner) {
@@ -293,7 +233,13 @@ class PgTableQueryBuilder<T = any[]> implements DbQueryBuilder<T> {
   }
 
   select(columns = "*", options?: { count?: "exact" | "planned" | "estimated"; head?: boolean }): DbQueryBuilder<any[]> {
-    this.selectCols = parseSelectList(columns);
+    try {
+      const compiled = compileSelect(this.relationName, columns, this.schemaName, this.qualifiedTable);
+      this.selectCols = compiled.list;
+      for (const clause of compiled.required) this.filters.push({ sql: () => clause });
+    } catch (err) {
+      this.buildError = err; // reported as { error } by execute(), like every other database error
+    }
     if (this.action !== "select") {
       this.wantReturning = true;
     }
@@ -422,7 +368,7 @@ class PgTableQueryBuilder<T = any[]> implements DbQueryBuilder<T> {
   }
 
   or(expr: string): DbQueryBuilder<T> {
-    this.filters.push({ sql: (p) => parseOrExpression(expr, p) });
+    this.filters.push({ sql: (p) => parseLogic(expr, p) });
     return this;
   }
 
@@ -463,7 +409,7 @@ class PgTableQueryBuilder<T = any[]> implements DbQueryBuilder<T> {
     const dir = opts?.ascending === false ? "DESC" : "ASC";
     const nulls =
       opts?.nullsFirst === true ? " NULLS FIRST" : opts?.nullsFirst === false ? " NULLS LAST" : "";
-    this.orders.push(`${quoteColumnRef(col)} ${dir}${nulls}`);
+    this.orders.push(`${compileOrder(this.relationName, col, this.schemaName, this.qualifiedTable)} ${dir}${nulls}`);
     return this;
   }
 
@@ -517,6 +463,7 @@ class PgTableQueryBuilder<T = any[]> implements DbQueryBuilder<T> {
     };
 
     try {
+      if (this.buildError) throw this.buildError;
       const whereSql =
         this.filters.length > 0
           ? ` WHERE ${this.filters.map((f) => f.sql(addParam)).join(" AND ")}`
@@ -641,6 +588,18 @@ class PgTableQueryBuilder<T = any[]> implements DbQueryBuilder<T> {
   }
 }
 
+/** RPC arguments that are `jsonb` in the database and may carry a list; every other list (uuid[], text[]) stays a PostgreSQL array. */
+const JSON_ARGS = new Set(["p_hours", "p_services", "p_items"]);
+
+/** Functions that return ONE row of a table type: the caller gets the object, not a list with one object. Checked against the catalogue in tests/db. */
+export const SINGLE_ROW_RPCS: ReadonlySet<string> = new Set(["change_business_slug", "create_business", "publish_business"]);
+
+/** node-postgres turns a JS array into a PostgreSQL array literal, which is not valid JSON for a `jsonb` argument. */
+function toArg(name: string, v: unknown): unknown {
+  const isJsonList = Array.isArray(v) && (JSON_ARGS.has(name) || v.some((x) => x !== null && typeof x === "object"));
+  return isJsonList ? JSON.stringify(v) : v;
+}
+
 class PgRpcQueryBuilder<T = any> implements DbQueryBuilder<T> {
   private readonly schemaName: string;
   private readonly fnName: string;
@@ -715,7 +674,7 @@ class PgRpcQueryBuilder<T = any> implements DbQueryBuilder<T> {
       const entries = Object.entries(this.args).filter(([, v]) => v !== undefined);
       const values: unknown[] = [];
       const namedArgs = entries.map(([k, v]) => {
-        values.push(v);
+        values.push(toArg(k, v));
         return `${quoteIdent(k)} => $${values.length}`;
       });
       const sql = `SELECT * FROM ${quoteIdent(this.schemaName)}.${quoteIdent(this.fnName)}(${namedArgs.join(", ")})`;
@@ -733,6 +692,7 @@ class PgRpcQueryBuilder<T = any> implements DbQueryBuilder<T> {
       if (rows.length === 1 && Object.keys(rows[0]).length === 1 && this.fnName in rows[0]) {
         return { data: rows[0][this.fnName], error: null, status: 200 };
       }
+      if (SINGLE_ROW_RPCS.has(this.fnName)) return { data: rows[0] ?? null, error: null, status: 200 };
       return { data: rows, error: null, status: 200 };
     } catch (err) {
       return { data: null, error: toDbError(err), status: 500 };
