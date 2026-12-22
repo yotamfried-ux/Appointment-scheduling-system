@@ -1,5 +1,7 @@
 # ארכיטקטורת סייבר ואבטחת מידע
 
+> **2026-12-22:** this document was written before the move to Google Cloud and is kept as a record. Where it says Supabase read Cloud SQL and Identity Platform; where it says Vercel read Cloud Run and Cloud Scheduler. Current facts: [INFRASTRUCTURE.md](../INFRASTRUCTURE.md).
+
 > סטטוס: טיוטת תכנון. מסמך זה אינו ייעוץ משפטי. סעיף 10 (ציות בישראל) דורש אימות מול עו"ד פרטיות לפני השקה.
 > **עיקרון מנחה (Engineering-OS `patterns/security`):** אין מערכת "מאובטחת" באופן מוחלט. מדווחים על *כיסוי אימות ופערים שנותרו*, בפורמט: "לא נצפו ממצאים קריטיים/גבוהים בהיקף ASVS/WSTG/CodeQL/SCA/סודות שהורץ ב-revision X; N דרישות לא נבדקו".
 

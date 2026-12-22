@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds a throw-away PostgreSQL database shaped like Cloud SQL `tori_db`: every migration in order, the Firebase identity
-# table instead of Supabase's auth schema, and the two unprivileged login roles (tori_app, tori_service) under forced RLS.
+# table behind the auth.users view, and the two unprivileged login roles (tori_app, tori_service) under forced RLS.
 # Usage: scripts/db/local-postgres.sh <admin-connection-url> [database-name]
 # LOCAL / CI ONLY. It refuses anything that is not a loopback host, and it drops the named database first.
 set -euo pipefail
@@ -37,7 +37,8 @@ create table auth.sessions (id uuid primary key default gen_random_uuid(), user_
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('app.current_user_id', true), '')::uuid $$;
 create function auth.jwt() returns jsonb language sql stable as $$ select nullif(current_setting('app.current_jwt', true), '')::jsonb $$;
 SQL
-for f in "$ROOT"/supabase/migrations/*.sql; do
+for f in "$ROOT"/db/migrations/*.sql; do
+  [[ -z "${MIGRATE_UNTIL:-}" || ! "$(basename "$f")" > "$MIGRATE_UNTIL" ]] || continue # tests of scripts/db/migrate-live.sh start from an older database
   sed 's/references auth\.users/references public.app_users/g' "$f" | psql "$URL" -qv ON_ERROR_STOP=1 --single-transaction -f - >/dev/null 2>/tmp/tori-migration.err || { echo "FAILED: $(basename "$f")" >&2; grep -v NOTICE /tmp/tori-migration.err >&2; exit 1; }
 done
-echo "ready: $DB ($(ls "$ROOT"/supabase/migrations/*.sql | wc -l) migrations)"
+echo "ready: $DB ($(ls "$ROOT"/db/migrations/*.sql | wc -l) migrations)"

@@ -63,7 +63,7 @@ const CRITERIA_DEFINITIONS: CriterionDefinition[] = [
     category: "1. אבטחה והרשאות",
     label: "הרשאת מנהל נקבעת לפי מזהה משתמש מאומת והרשאה שרתית, ולא לפי כתובת אימייל בלבד",
     method: "automated",
-    testRef: "supabase/migrations/20261054000000_platform_admin_and_analytics.sql",
+    testRef: "db/migrations/20261054000000_platform_admin_and_analytics.sql",
     defaultStatus: "NOT_TESTED",
     evidence: "private.is_platform_admin() checks public.platform_admins table via auth.uid() UUID",
   },
@@ -195,9 +195,9 @@ const CRITERIA_DEFINITIONS: CriterionDefinition[] = [
     category: "4. סביבת Production",
     label: "מיגרציות עוברות על סביבת בדיקה נקייה",
     method: "automated",
-    testRef: "supabase/migrations/20261054000000_platform_admin_and_analytics.sql",
+    testRef: "db/migrations/20261054000000_platform_admin_and_analytics.sql",
     defaultStatus: "NOT_TESTED",
-    evidence: "Applied cleanly to remote Supabase project with zero lint violations",
+    evidence: "Every migration applied in order to a clean PostgreSQL database (scripts/db/local-postgres.sh)",
   },
   {
     id: "prod_3",
@@ -215,7 +215,7 @@ const CRITERIA_DEFINITIONS: CriterionDefinition[] = [
     method: "automated",
     testRef: "tests/unit/job-health.test.ts",
     defaultStatus: "NOT_TESTED",
-    evidence: "Vercel deployment monitoring, job health checks and Git rollback procedures active",
+    evidence: "Job health checks and Cloud Run revision rollback (cloudbuild.yaml)",
   },
   {
     id: "prod_5",
@@ -224,7 +224,7 @@ const CRITERIA_DEFINITIONS: CriterionDefinition[] = [
     method: "manual",
     testRef: "tests/cloud/smoke.spec.ts",
     defaultStatus: "NOT_TESTED",
-    evidence: "Smoke tests executed against live Supabase and Vercel preview endpoints",
+    evidence: "Smoke tests to be run against the Cloud Run address",
   },
 
   // 5. UX, נגישות ופרטיות
@@ -327,9 +327,9 @@ const CRITERIA_DEFINITIONS: CriterionDefinition[] = [
     category: "7. פיילוט ואישור שחרור",
     label: "CI מלא ירוק על הקומיט המיועד לשחרור",
     method: "automated",
-    testRef: "Vercel / GitHub Actions",
+    testRef: "Cloud Build / GitHub Actions",
     defaultStatus: "NOT_TESTED",
-    evidence: "Commit aef73aa passed all 654 unit tests, typecheck, and Vercel production build is READY",
+    evidence: "CI result of the release commit",
   },
   {
     id: "pilot_2",

@@ -39,13 +39,13 @@ function mapError(e: DbError) {
   return new Error(`payments rpc failed: ${e.code ?? "unknown"}`);
 }
 async function own<T>(ctx: OwnerCtx, name: string, args: Record<string, unknown>): Promise<T> {
-  const { data, error } = await ctx.supabase.rpc(name, args);
+  const { data, error } = await ctx.db.rpc(name, args);
   if (error) throw mapError(error as DbError);
   return data as T;
 }
 
-export async function loadConnection(ctx: Pick<OwnerCtx, "supabase"> & { business: { id: string } }): Promise<ConnectionView | null> {
-  const { data, error } = await ctx.supabase.from("payment_connections").select("provider, status, tested_at, settings, send_link_on_complete, deposit_enabled, deposit_cents, auto_document").eq("business_id", ctx.business.id).maybeSingle();
+export async function loadConnection(ctx: Pick<OwnerCtx, "db"> & { business: { id: string } }): Promise<ConnectionView | null> {
+  const { data, error } = await ctx.db.from("payment_connections").select("provider, status, tested_at, settings, send_link_on_complete, deposit_enabled, deposit_cents, auto_document").eq("business_id", ctx.business.id).maybeSingle();
   if (error) throw new Error("payment connection read failed");
   if (!data) return null;
   const c = data as { provider: string; status: ConnectionView["status"]; tested_at: string | null; settings: { url?: string; docKind?: string }; send_link_on_complete: boolean; deposit_enabled: boolean; deposit_cents: number; auto_document: boolean };
@@ -110,7 +110,7 @@ export const markPayment = (ctx: OwnerCtx, id: string, paid: boolean) => own<{ i
 
 /** Try the document again after a failure. The visibility check runs as the user. */
 export async function retryDocument(ctx: OwnerCtx, id: string) {
-  const { data } = await ctx.supabase.from("appointment_payments").select("id").eq("id", id).eq("business_id", ctx.business.id).maybeSingle();
+  const { data } = await ctx.db.from("appointment_payments").select("id").eq("id", id).eq("business_id", ctx.business.id).maybeSingle();
   if (!data) throw fail("NOT_FOUND", "לא נמצא.");
   return issueDocument(id);
 }
@@ -129,7 +129,7 @@ export interface PackageView {
   priceCents: number;
 }
 export async function customerPackages(ctx: OwnerCtx, customerId: string): Promise<PackageView[]> {
-  const { data, error } = await ctx.supabase.from("customer_packages").select("id, name, total_uses, used, active, price_cents").eq("business_id", ctx.business.id).eq("customer_id", customerId).order("created_at", { ascending: false }).limit(20);
+  const { data, error } = await ctx.db.from("customer_packages").select("id, name, total_uses, used, active, price_cents").eq("business_id", ctx.business.id).eq("customer_id", customerId).order("created_at", { ascending: false }).limit(20);
   if (error) throw new Error("packages read failed");
   return (data as { id: string; name: string; total_uses: number; used: number; active: boolean; price_cents: number }[]).map((g) => ({ id: g.id, name: g.name, total: g.total_uses, used: g.used, active: g.active, priceCents: g.price_cents }));
 }

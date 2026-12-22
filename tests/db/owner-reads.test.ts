@@ -40,7 +40,7 @@ describe("owner reads on real PostgreSQL", () => {
   });
 
   it("joined reads, nested filters, dates and errors behave as the callers were written for", async () => {
-    const db = s.ctx.supabase;
+    const db = s.ctx.db;
     const m = await db.from("business_members").select("role, businesses!inner(id, name, created_at)").eq("user_id", s.userId).order("businesses(created_at)").limit(1);
     expect(m.error).toBeNull();
     expect(m.data).toMatchObject([{ role: "owner", businesses: { id: s.businessId } }]);
@@ -60,7 +60,7 @@ describe("owner reads on real PostgreSQL", () => {
   });
 
   it("row level security applies inside a join", async () => {
-    const r = await s.ctx.supabase.from("appointments").select("id, customers(full_name)");
+    const r = await s.ctx.db.from("appointments").select("id, customers(full_name)");
     expect(JSON.stringify(r.data)).not.toContain("לקוח זר");
   });
 });

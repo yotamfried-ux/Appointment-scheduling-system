@@ -149,6 +149,6 @@ test.describe("owner waitlist (real stack)", () => {
     expect((await admin().from("waitlist_entries").select("status").eq("id", w.id).single()).data!.status).toBe("waiting");
     // without a session
     expect((await request.get("/api/owner/version")).status()).toBe(401);
-    expect((await request.post("/api/owner/waitlist/settings", { data: { autoOffer: false }, headers: { origin: "http://127.0.0.1:3100" } })).status()).toBe(401);
+    expect((await request.post("/api/owner/waitlist/settings", { data: { autoOffer: false }, headers: { origin: "http://localhost:3100" } })).status()).toBe(401);
   });
 });

@@ -1,5 +1,5 @@
 import { type NextRequest, NextResponse } from "next/server";
-import { updateSession } from "@/lib/supabase/proxy";
+import { updateSession } from "@/lib/auth/session-proxy";
 import { buildCsp, generateNonce } from "@/lib/security/csp";
 import { isPreviewWithoutDb } from "@/lib/preview-isolation";
 

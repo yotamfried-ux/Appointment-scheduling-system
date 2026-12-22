@@ -10,10 +10,10 @@ export const metadata = { title: "שירותים", robots: { index: false, follo
 
 export default async function ServicesPage() {
   const t = await getTranslations("settings.services");
-  const { supabase } = await requireUser();
-  const business = (await listMyBusinesses(supabase))[0];
+  const { db } = await requireUser();
+  const business = (await listMyBusinesses(db))[0];
   if (!business) redirect("/onboarding");
-  const services = await listServices(supabase, business.id);
+  const services = await listServices(db, business.id);
   return (
     <SettingsPage email={business.name} title={t("title")} description={t("subtitle")}>
       <ServicesManager services={services} />

@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { hasEnvVars } from "../utils";
+import { hasEnvVars } from "@/lib/utils";
 import { isPreviewWithoutDb } from "@/lib/preview-isolation";
 import {
   SESSION_COOKIE_NAME,
@@ -65,8 +65,8 @@ export async function updateSession(request: NextRequest) {
         return NextResponse.json(
           {
             error: {
-              code: "UNAUTHORIZED",
-              message: "Authentication required.",
+              code: "UNAUTHENTICATED", // the word the owner screens act on (lib/api/contracts.ts)
+              message: "יש להתחבר מחדש.",
               requestId: `req_${crypto.randomUUID().slice(0, 8)}`,
             },
           },

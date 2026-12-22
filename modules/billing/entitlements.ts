@@ -24,7 +24,7 @@ export interface MyBilling {
 }
 
 export async function myBilling(ctx: OwnerCtx): Promise<MyBilling> {
-  const { data, error } = await ctx.supabase.rpc("my_billing", { p_business: ctx.business.id });
+  const { data, error } = await ctx.db.rpc("my_billing", { p_business: ctx.business.id });
   if (error || !data) throw new Error("billing unavailable");
   return data as MyBilling;
 }

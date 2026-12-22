@@ -311,3 +311,15 @@ export function render(ctx: NotifContext, opts: { appUrl: string; manageToken?: 
   ].join("\n");
   return { subject, html, text };
 }
+
+/** The link that proves an e-mail address belongs to the person who signed up (asked for again after the first one expired). */
+export function renderVerification(link: string): Rendered {
+  const subject = "אימות כתובת האימייל שלך";
+  const lead = "ביקשת קישור חדש לאימות הכתובת. לחיצה על הכפתור מאמתת אותה, ואחריה אפשר להיכנס למערכת.";
+  const note = "אם לא ביקשת את המייל הזה, אפשר להתעלם ממנו.";
+  return {
+    subject,
+    html: shell({ subject, preheader: lead, title: subject, lead, button: { href: link, label: "אימות הכתובת" }, note }),
+    text: `${lead}\n\n${link}\n\n${note}`,
+  };
+}

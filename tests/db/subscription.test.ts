@@ -96,9 +96,9 @@ describe("the first payment (BIL-13)", () => {
     const s = await subscribed("סגור");
     const other = await shop("סקרן");
     for (const [fn, args] of [["billing_charge_settle", { p_id: s.businessId, p_outcome: "paid", p_cents: 1, p_ref: "x", p_customer: null, p_document_number: null, p_document_url: null }], ["billing_renewal_reserve", { p_now: new Date().toISOString() }], ["billing_owner_change", { p_business: s.businessId, p_cancel: true }]] as const)
-      expect((await s.ctx.supabase.rpc(fn, args)).error?.code).toBe("42501");
-    expect((await other.ctx.supabase.from("billing_charges").select("id").eq("business_id", s.businessId)).data).toEqual([]);
-    expect((await s.ctx.supabase.from("billing_charges").select("transaction_ref")).error).toBeTruthy();
+      expect((await s.ctx.db.rpc(fn, args)).error?.code).toBe("42501");
+    expect((await other.ctx.db.from("billing_charges").select("id").eq("business_id", s.businessId)).data).toEqual([]);
+    expect((await s.ctx.db.from("billing_charges").select("transaction_ref")).error).toBeTruthy();
   });
 });
 

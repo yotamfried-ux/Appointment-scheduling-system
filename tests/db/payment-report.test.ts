@@ -61,7 +61,7 @@ describe("payments in the reports (PAY-09)", () => {
 
     // the same rule as the agenda's own "owed", visit by visit
     const { moneyOf } = await import("@/modules/booking/owner/service");
-    const { data } = await a.ctx.supabase.from("appointments").select("id, status, price_cents, appointment_payments(id, kind, method, status, amount_cents, sent_at, transaction_ref, document_number, document_url, document_status)").eq("business_id", a.businessId).eq("status", "completed").gte("starts_at", at(-10, 0));
+    const { data } = await a.ctx.db.from("appointments").select("id, status, price_cents, appointment_payments(id, kind, method, status, amount_cents, sent_at, transaction_ref, document_number, document_url, document_status)").eq("business_id", a.businessId).eq("status", "completed").gte("starts_at", at(-10, 0));
     const owed = (data as (Parameters<typeof moneyOf>[0] & { id: string })[]).map((x) => [x.id, moneyOf(x).owedCents] as const).filter(([, c]) => c > 0);
     const seen = new Map(r.customers.flatMap((c) => c.visits.map((v) => [v.id, v.cents] as const)));
     expect(owed.length).toBe(2);

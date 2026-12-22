@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { authErrorKey, isExistingAccount } from "@/lib/auth/errors";
 
 describe("sign-up error handling", () => {
-  it("recognises Supabase's already-registered error", () => {
+  it("recognises the already-registered error", () => {
     expect(isExistingAccount({ code: "user_already_exists", status: 422, message: "User already registered" })).toBe(true);
     expect(authErrorKey({ code: "user_already_exists" })).toBe("user_already_exists");
   });

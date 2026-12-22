@@ -18,18 +18,18 @@ const VALID_TERMS = { terms: LEGAL.terms.version, privacy: LEGAL.privacy.version
 describe("Tori Comprehensive Qualification — User Identities & Authentication (Section 4 & 5)", () => {
   describe("4.1 & 5. Session & Identity Posture (U1..U12)", () => {
     it("U1 / U11: Expired or unauthenticated session fails closed (live = false)", async () => {
-      const mockSupabase = {
+      const mockDb = {
         auth: {
           getUser: async () => ({ data: { user: null }, error: { message: "Invalid session" } }),
         },
       };
-      const check = await checkSession(mockSupabase as never, null);
+      const check = await checkSession(mockDb as never, null);
       expect(check.live).toBe(false);
       expect(check.secondFactor).toBe(false);
     });
 
     it("U9: User with unverified email or account without factors has live=true and secondFactor=true", async () => {
-      const mockSupabase = {
+      const mockDb = {
         auth: {
           getUser: async () => ({
             data: {
@@ -43,13 +43,13 @@ describe("Tori Comprehensive Qualification — User Identities & Authentication 
           }),
         },
       };
-      const check = await checkSession(mockSupabase as never, { aal: "aal1" });
+      const check = await checkSession(mockDb as never, { aal: "aal1" });
       expect(check.live).toBe(true);
       expect(check.secondFactor).toBe(true);
     });
 
     it("U3 / U8: User with enrolled MFA requires aal2; cookie tampering cannot bypass it", async () => {
-      const mockSupabase = {
+      const mockDb = {
         auth: {
           getUser: async () => ({
             data: {
@@ -64,12 +64,12 @@ describe("Tori Comprehensive Qualification — User Identities & Authentication 
         },
       };
       // Session with only aal1 (e.g. before second factor)
-      const checkAal1 = await checkSession(mockSupabase as never, { aal: "aal1" });
+      const checkAal1 = await checkSession(mockDb as never, { aal: "aal1" });
       expect(checkAal1.live).toBe(true);
       expect(checkAal1.secondFactor).toBe(false);
 
       // Session with genuine aal2
-      const checkAal2 = await checkSession(mockSupabase as never, { aal: "aal2" });
+      const checkAal2 = await checkSession(mockDb as never, { aal: "aal2" });
       expect(checkAal2.live).toBe(true);
       expect(checkAal2.secondFactor).toBe(true);
     });

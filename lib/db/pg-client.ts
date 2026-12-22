@@ -1,14 +1,15 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import "server-only";
 import { Pool, types as pgTypes, type PoolClient, type QueryResult } from "pg";
+import { DbUnavailableError, withDbDeadline } from "@/platform/db-timeout";
 import { compileOrder, compileSelect, parseLogic, quoteColumnRef, quoteIdent } from "@/lib/db/pg-select";
 import {
-  notMigratedError,
+  unsupportedError,
   type DbError,
   type DbQueryBuilder,
   type DbResult,
-  type SupabaseClient,
-} from "@/lib/db-stub";
+  type DbClient,
+} from "@/lib/db/types";
 
 export interface PgSessionContext {
   userId: string;
@@ -110,18 +111,11 @@ export function getServicePgPool(): Pool {
   return getOrCreatePool(servicePools, connectionString);
 }
 
-function makeAbortError(): Error {
-  return Object.assign(new Error("database unavailable"), {
-    name: "DbUnavailableError",
-    code: "DB_UNAVAILABLE",
-  });
-}
-
 function raceAbort<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> {
   if (!signal) return promise;
-  if (signal.aborted) return Promise.reject(makeAbortError());
+  if (signal.aborted) return Promise.reject(new DbUnavailableError());
   return new Promise<T>((resolve, reject) => {
-    const onAbort = () => reject(makeAbortError());
+    const onAbort = () => reject(new DbUnavailableError());
     signal.addEventListener("abort", onAbort, { once: true });
     promise.then(
       (v) => {
@@ -142,41 +136,51 @@ function raceAbort<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> {
  *         -> work(client) -> COMMIT
  * Rolls back and releases the client on any error so the pool never leaks connections or GUC state.
  * Unauthenticated calls explicitly set both GUCs to empty strings.
+ * The whole transaction has a deadline (platform/db-timeout.ts): a frozen database fails the call instead of hanging it.
  */
 export async function runInPgTransaction<T>(
   pool: Pick<Pool, "connect">,
   session: PgSessionContext | null | undefined,
   work: (client: Pick<PoolClient, "query">) => Promise<T>,
-  signal?: AbortSignal,
+  callerSignal?: AbortSignal,
 ): Promise<T> {
-  if (signal?.aborted) {
-    throw makeAbortError();
-  }
-  const client = await raceAbort(pool.connect(), signal);
-  try {
-    await raceAbort(client.query("BEGIN"), signal);
-    const userId = session?.userId ?? "";
-    const jwtJson = session?.jwt ? JSON.stringify(session.jwt) : "";
-    await raceAbort(
-      client.query(
-        "SELECT set_config('app.current_user_id', $1, true), set_config('app.current_jwt', $2, true)",
-        [userId, jwtJson],
-      ),
-      signal,
-    );
-    const result = await raceAbort(work(client), signal);
-    await raceAbort(client.query("COMMIT"), signal);
-    return result;
-  } catch (err) {
+  return withDbDeadline(async (signal) => {
+    if (signal.aborted) throw new DbUnavailableError();
+    const connecting = pool.connect();
+    const client = await raceAbort(connecting, signal).catch((err) => {
+      if (signal.aborted) connecting.then((late) => late.release(), () => undefined); // arrived after we gave up: back to the pool, not leaked
+      throw err;
+    });
+    let broken = false;
     try {
-      await client.query("ROLLBACK");
-    } catch {
-      /* ignore rollback failure on broken socket */
+      await raceAbort(client.query("BEGIN"), signal);
+      const userId = session?.userId ?? "";
+      const jwtJson = session?.jwt ? JSON.stringify(session.jwt) : "";
+      await raceAbort(
+        client.query(
+          "SELECT set_config('app.current_user_id', $1, true), set_config('app.current_jwt', $2, true)",
+          [userId, jwtJson],
+        ),
+        signal,
+      );
+      const result = await raceAbort(work(client), signal);
+      await raceAbort(client.query("COMMIT"), signal);
+      return result;
+    } catch (err) {
+      if (signal.aborted) {
+        broken = true; // a statement may still be running on it: a ROLLBACK would wait behind it, so the connection is closed instead
+      } else {
+        try {
+          await raceAbort(client.query("ROLLBACK"), signal);
+        } catch {
+          broken = true;
+        }
+      }
+      throw err;
+    } finally {
+      client.release(broken);
     }
-    throw err;
-  } finally {
-    client.release();
-  }
+  }, callerSignal);
 }
 
 export async function pgQuery<T extends Record<string, any> = Record<string, any>>(
@@ -708,17 +712,17 @@ function unwrapScalar(row: Record<string, any>, fnName: string): any {
   return row;
 }
 
-function storageNotMigrated(method: string): never {
-  throw notMigratedError(`storage.${method} (STORAGE_DECISION: storage provider pending)`);
+function storageUnsupported(method: string): never {
+  throw unsupportedError(`storage.${method}`);
 }
 
 export interface CreatePgClientOptions {
   session?: PgSessionContext | null;
-  auth?: SupabaseClient["auth"];
+  auth?: DbClient["auth"];
   pool?: Pool;
 }
 
-function defaultUnauthenticatedAuth(): SupabaseClient["auth"] {
+function defaultUnauthenticatedAuth(): DbClient["auth"] {
   const err = (msg: string) => ({ data: null, error: { message: msg, code: "not_authenticated" } });
   return {
     getUser: async () => ({ data: { user: null }, error: null }),
@@ -754,7 +758,7 @@ function defaultUnauthenticatedAuth(): SupabaseClient["auth"] {
   };
 }
 
-export function createPgClient(schema = "public", options?: CreatePgClientOptions): SupabaseClient {
+export function createPgClient(schema = "public", options?: CreatePgClientOptions): DbClient {
   // Validate configuration eagerly so misconfigured callers fail closed immediately.
   const pool = options?.pool ?? getPgPool();
   const session = options?.session ?? null;
@@ -770,7 +774,7 @@ export function createPgClient(schema = "public", options?: CreatePgClientOption
       from: (bucket: string) =>
         new Proxy({} as Record<string, (...args: any[]) => Promise<DbResult<any>>>, {
           get(_target, prop) {
-            return async () => storageNotMigrated(`${bucket}.${String(prop)}`);
+            return async () => storageUnsupported(`${bucket}.${String(prop)}`);
           },
         }),
     },
@@ -783,8 +787,8 @@ export function createPgClient(schema = "public", options?: CreatePgClientOption
  */
 export function createServicePgClient(
   schema = "public",
-  options?: { auth?: SupabaseClient["auth"] },
-): SupabaseClient {
+  options?: { auth?: DbClient["auth"] },
+): DbClient {
   const pool = getServicePgPool();
   return createPgClient(schema, {
     pool,

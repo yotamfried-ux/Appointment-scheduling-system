@@ -14,7 +14,7 @@ import { Button } from "@/components/ui/button";
 import { BRAND } from "@/config/brand";
 import { checkSession } from "@/lib/auth/live-session";
 import { legalGateActive, missingAcceptances } from "@/lib/legal/gate";
-import { createClient } from "@/lib/supabase/server";
+import { createClient } from "@/lib/db/server";
 import { isPlatformAdmin } from "@/modules/admin/service";
 import { BUSINESS_KINDS, KIND_IDS } from "@/modules/tenancy/business-kind";
 import { listMyBusinesses } from "@/modules/tenancy/service";
@@ -42,22 +42,22 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function Home() {
-  const supabase = await createClient();
-  const { data: claimsData } = await supabase.auth.getClaims();
+  const db = await createClient();
+  const { data: claimsData } = await db.auth.getClaims();
   const claims = claimsData?.claims;
 
   if (claims) {
-    const gate = await checkSession(supabase, claims).catch(() => null);
+    const gate = await checkSession(db, claims).catch(() => null);
     if (gate?.live) {
       if (!gate.secondFactor) {
         redirect("/auth/mfa");
       }
-      if ((await legalGateActive().catch(() => false)) && (await missingAcceptances(supabase).catch(() => [])).length > 0) {
+      if ((await legalGateActive().catch(() => false)) && (await missingAcceptances(db).catch(() => [])).length > 0) {
         redirect("/legal/accept");
       }
       const [businesses, isAdmin] = await Promise.all([
-        listMyBusinesses(supabase).catch(() => []),
-        isPlatformAdmin(supabase).catch(() => false),
+        listMyBusinesses(db).catch(() => []),
+        isPlatformAdmin(db).catch(() => false),
       ]);
       if (businesses.length > 0) {
         redirect("/dashboard");

@@ -7,8 +7,8 @@ export const metadata = { title: "אבטחת החשבון", robots: { index: fal
 
 export default async function SecurityPage() {
   const t = await getTranslations("auth.mfa");
-  const { supabase, claims } = await requireUser();
-  const { data } = await supabase.auth.mfa.listFactors();
+  const { db, claims } = await requireUser();
+  const { data } = await db.auth.mfa.listFactors();
   const factors = (data?.totp ?? []).map((f) => ({
     id: f.id,
     friendlyName: (f as { friendly_name?: string }).friendly_name ?? "Authenticator app",

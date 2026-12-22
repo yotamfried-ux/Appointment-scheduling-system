@@ -1,5 +1,7 @@
 # Engineering-OS — מה רלוונטי לנו ואיך נשתמש בו
 
+> **2026-12-22:** this document was written before the move to Google Cloud and is kept as a record. Where it says Supabase read Cloud SQL and Identity Platform; where it says Vercel read Cloud Run and Cloud Scheduler. Current facts: [INFRASTRUCTURE.md](../INFRASTRUCTURE.md).
+
 > `Engineering-OS` הוא **ספריית ידע, לא runtime** (323 נכסים). לא מתקינים אותו כתלות; קוראים ממנו רק את הענף הרלוונטי למשימה.
 > נקודת כניסה: `AGENTS.md` ← `capability-registry/ROUTING-MAP.md`. מילון סטטוסים לראיות: PASS / FAIL / PARTIAL / BLOCKED / NOT TESTED / FLAKY.
 

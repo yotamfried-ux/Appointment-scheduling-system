@@ -1,5 +1,7 @@
 # פריצת סייבר, חשיפה לתביעה ומה המדיניות מכסה: תדריך לבעלים
 
+> **2026-12-22:** this document was written before the move to Google Cloud and is kept as a record. Where it says Supabase read Cloud SQL and Identity Platform; where it says Vercel read Cloud Run and Cloud Scheduler. Current facts: [INFRASTRUCTURE.md](../../INFRASTRUCTURE.md).
+
 נכתב ב-24.10.2026 מתוך מה שהמערכת עושה בפועל ומתוך המסמכים ב-`docs/legal`. זה חומר הנדסי למקבל החלטות, **לא ייעוץ משפטי**. שאלות שתלויות בעובדות של אירוע ממשי (האם חובה לדווח, למי ובתוך כמה זמן) מכריע בהן עורך דין או יועץ פרטיות. מומלץ מאוד להעביר לו את המסמך הזה לפני ההשקה.
 
 ## 1. האם אישור התנאים נשמר באמת?

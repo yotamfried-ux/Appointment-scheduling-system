@@ -1,7 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
-import { createNotMigratedClient as createClient, type SupabaseClient } from "@/lib/db-stub";
 import { expect, test, type Page } from "@playwright/test";
-import { extractLink, waitForMail } from "./helpers/mail";
+import { newAccount, clientFor } from "./helpers/identity";
 import { ACCEPTED } from "./helpers/terms";
 
 const axe = (page: Page) => new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
@@ -224,14 +223,10 @@ test.describe("E2E · Dynamic Availability & Modality (UI + API)", () => {
 });
 
 // ============================================================================
-// SUITE 2: Full-Stack Real Supabase E2E (Runs when E2E_REAL_SUPABASE=1)
+// SUITE 2: Full stack on a real PostgreSQL
 // ============================================================================
-test.describe("Full-Stack Real Supabase · Dynamic Availability & Modality", () => {
-  test.skip(!process.env.E2E_REAL_SUPABASE, "needs local Supabase: `npm run db:start && source scripts/local-env.sh`");
+test.describe("Full stack · Dynamic Availability & Modality", () => {
 
-  const PW = "Correct-Horse-Battery-9";
-  const URL_ = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-  const KEY = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!;
   const unique = (p: string) => `${p}+${Date.now()}${Math.floor(Math.random() * 1e4)}@example.com`;
   const TZ = "Asia/Jerusalem";
 
@@ -246,12 +241,8 @@ test.describe("Full-Stack Real Supabase · Dynamic Availability & Modality", () 
   };
 
   async function signUpAndOnboard(page: Page, email: string, kind = "teacher", name = "סטודיו הוראה") {
-    await page.goto("/auth/sign-up");
-    await page.getByLabel("אימייל").fill(email);
-    await page.getByLabel("סיסמה", { exact: true }).fill(PW);
-    await page.getByLabel("אימות סיסמה").fill(PW);
-    await page.getByRole("button", { name: "יצירת חשבון" }).click();
-    await page.goto(extractLink((await waitForMail(email)).html, "/auth/confirm"));
+    await newAccount(page.context(), email);
+    await page.goto("/onboarding");
     await page.getByLabel("שם העסק").fill(name);
     await page.getByLabel("טלפון ליצירת קשר").fill("050-1234567");
     await page.getByLabel("סוג העסק").selectOption(kind);
@@ -259,12 +250,6 @@ test.describe("Full-Stack Real Supabase · Dynamic Availability & Modality", () 
     await expect(page.getByTestId("done-title")).toBeVisible();
   }
 
-  async function clientFor(email: string): Promise<SupabaseClient> {
-    const c = createClient(URL_, KEY, { auth: { persistSession: false } });
-    const { error } = await c.auth.signInWithPassword({ email, password: PW });
-    expect(error).toBeNull();
-    return c;
-  }
 
   test("TEST-A..D (DB): 6+ manual minute intervals, short-window warning, overlap validation, and concurrent saves", async ({ page }) => {
     const email = unique("dyn-avail");
@@ -334,7 +319,7 @@ test.describe("Full-Stack Real Supabase · Dynamic Availability & Modality", () 
     expect(resB.error).toBeNull();
   });
 
-  test("TEST-A50 (real Supabase): 50 windows survive RPC, database reload, owner UI reload, and public slot generation", async ({ page }) => {
+  test("TEST-A50 (real database): 50 windows survive RPC, database reload, owner UI reload, and public slot generation", async ({ page }) => {
     const email = unique("verify-fifty");
     await signUpAndOnboard(page, email, "teacher", "מורה פרטי — 50 טווחים");
     const db = await clientFor(email);

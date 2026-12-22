@@ -10,7 +10,7 @@ import { FirstRunTutorial } from "@/components/help/tutorial";
 import { DeletionBanner } from "@/components/owner/deletion-banner";
 import { deletionStatus } from "@/modules/account/service";
 import { OwnerNav } from "@/components/owner/owner-nav";
-import { createClient } from "@/lib/supabase/server";
+import { createClient } from "@/lib/db/server";
 import { ownerContext } from "@/modules/booking/owner/service";
 import { requireUser } from "@/lib/auth/session";
 import { myBilling } from "@/modules/billing/entitlements";
@@ -27,9 +27,9 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const t = await getTranslations("dashboard");
   const day = IsoDate.safeParse((await searchParams).date);
   const ts = await getTranslations("settings.nav");
-  const supabase = await createClient();
+  const db = await createClient();
   // First wave: the session/MFA/terms gate and the reads that do not depend on it run together.
-  const [{ claims }, businesses, owner, host] = await Promise.all([requireUser(), listMyBusinesses(supabase), ownerContext().catch(() => null), siteHost()]);
+  const [{ claims }, businesses, owner, host] = await Promise.all([requireUser(), listMyBusinesses(db), ownerContext().catch(() => null), siteHost()]);
   if (businesses.length === 0 || !owner) redirect("/onboarding");
   const ctx = owner;
   const b = businesses[0];

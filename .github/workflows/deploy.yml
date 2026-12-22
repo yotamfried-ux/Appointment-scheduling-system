@@ -1,0 +1,229 @@
+name: Deploy
+# Every change on main is checked, built once, and released to Cloud Run: migrations first, then a revision without traffic, live checks on it, and only then the traffic.
+# If anything fails, visitors stay on the previous revision. Adapted from OR-system's deploy.yml. One-time setup: docs/runbooks/release-and-rollback.md.
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Release even if this commit is already live"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  GCP_PROJECT: ${{ vars.GCP_PROJECT || 'tori-appointments-d2r' }}
+  GCP_REGION: ${{ vars.GCP_REGION || 'us-central1' }}
+  SERVICE: ${{ vars.CLOUD_RUN_SERVICE || 'tori-appointments-staging' }}
+  DB_PROJECT: ${{ vars.DB_PROJECT || 'd2r-management' }}
+  DB_INSTANCE: ${{ vars.DB_INSTANCE || 'd2r-shared-pg' }}
+  DB_ADMIN_SECRET: ${{ vars.DB_ADMIN_SECRET || 'TORI_DB_ADMIN_URL' }}
+  IMAGE: ${{ vars.AR_REPO || 'us-central1-docker.pkg.dev/tori-appointments-d2r/cloud-run-source-deploy' }}/tori-appointments
+  SITE_URL: ${{ vars.SITE_URL || 'https://turim.d2ryf.com' }}
+
+jobs:
+  preflight:
+    name: Is there something to release, and is the service ready for it?
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: { contents: read, id-token: write }
+    outputs:
+      go: ${{ steps.check.outputs.go }}
+    steps:
+      - name: The one-time setup was done
+        env:
+          PROVIDER: ${{ secrets.GCP_WIF_PROVIDER }}
+          DEPLOYER: ${{ secrets.GCP_DEPLOYER_SA }}
+        run: |
+          [ -n "$PROVIDER" ] && [ -n "$DEPLOYER" ] || { echo "::error::Secrets GCP_WIF_PROVIDER and GCP_DEPLOYER_SA are not set. Run scripts/ops/setup-github-deploy.sh once (docs/runbooks/release-and-rollback.md)."; exit 1; }
+          [ "$GITHUB_REF" = refs/heads/main ] || { echo "::error::Only main is released."; exit 1; }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: google-github-actions/auth@c200f3691d83b41bf9bbd8638997a462592937ed # v2
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WIF_PROVIDER }}
+          service_account: ${{ secrets.GCP_DEPLOYER_SA }}
+      - uses: google-github-actions/setup-gcloud@e427ad8a34f8676edf47cf7d7925499adf3eb74f # v2
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FORCE: ${{ inputs.force }}
+        run: |
+          set -euo pipefail
+          if [ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" != "$GITHUB_SHA" ]; then
+            echo "A newer commit is on main; it releases itself." | tee -a "$GITHUB_STEP_SUMMARY"; echo "go=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          gcloud run services describe "$SERVICE" --project="$GCP_PROJECT" --region="$GCP_REGION" --format=json > /tmp/service.json
+          node scripts/ops/check-service.mjs /tmp/service.json docs/infrastructure/manifest.json
+          LIVE_REV="$(jq -r '[.status.traffic[] | select((.percent // 0) > 0)] | max_by(.percent) | .revisionName' /tmp/service.json)"
+          LIVE_SHA="$(gcloud run revisions describe "$LIVE_REV" --project="$GCP_PROJECT" --region="$GCP_REGION" --format='value(metadata.labels.commit-sha)')"
+          if [ "$LIVE_SHA" = "$GITHUB_SHA" ] && [ "$FORCE" != true ]; then
+            echo "This commit is already live ($LIVE_REV)." | tee -a "$GITHUB_STEP_SUMMARY"; echo "go=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          echo "go=true" >> "$GITHUB_OUTPUT"
+
+  verify:
+    name: Checks # always, also when nothing can be released: these are the checks of main
+    uses: ./.github/workflows/ci.yml
+    secrets:
+      NEXT_PUBLIC_FIREBASE_API_KEY: ${{ secrets.NEXT_PUBLIC_FIREBASE_API_KEY }}
+
+  image:
+    name: Build the image once
+    needs: preflight
+    if: needs.preflight.outputs.go == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions: { contents: read, id-token: write }
+    outputs:
+      ref: ${{ steps.ref.outputs.ref }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: google-github-actions/auth@c200f3691d83b41bf9bbd8638997a462592937ed # v2
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WIF_PROVIDER }}
+          service_account: ${{ secrets.GCP_DEPLOYER_SA }}
+          create_credentials_file: true
+      - uses: google-github-actions/setup-gcloud@e427ad8a34f8676edf47cf7d7925499adf3eb74f # v2
+      - run: gcloud auth configure-docker "${IMAGE%%/*}" --quiet
+      - id: public
+        name: Read the public build values
+        run: |
+          set -euo pipefail
+          read_value() { gcloud secrets versions access latest --secret="$1" --project="$GCP_PROJECT" | tr -d '\r\n '; }
+          { echo "key=$(read_value tori-firebase-web-api-key)"; echo "legal=$(read_value NEXT_PUBLIC_LEGAL_CONTACT)"; echo "a11y=$(read_value NEXT_PUBLIC_A11Y_CONTACT)"; } >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+      - id: build
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: . # docker/Dockerfile.dockerignore keeps the credentials file of the auth step out
+          file: docker/Dockerfile
+          push: true
+          tags: ${{ env.IMAGE }}:${{ github.sha }}
+          build-args: |
+            NEXT_PUBLIC_SITE_URL=${{ env.SITE_URL }}
+            NEXT_PUBLIC_FIREBASE_API_KEY=${{ steps.public.outputs.key }}
+            NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=${{ vars.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN || 'd2r-management.firebaseapp.com' }}
+            NEXT_PUBLIC_FIREBASE_TENANT_ID_TORI=${{ vars.NEXT_PUBLIC_FIREBASE_TENANT_ID_TORI || 'tori-a8dfz' }}
+            NEXT_PUBLIC_LEGAL_CONTACT=${{ steps.public.outputs.legal }}
+            NEXT_PUBLIC_A11Y_CONTACT=${{ steps.public.outputs.a11y }}
+          cache-from: type=registry,ref=${{ env.IMAGE }}:buildcache
+          cache-to: type=registry,ref=${{ env.IMAGE }}:buildcache,mode=max
+      - id: ref
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          [[ "$DIGEST" == sha256:* ]] || { echo "::error::the build returned no digest"; exit 1; }
+          echo "ref=$IMAGE@$DIGEST" >> "$GITHUB_OUTPUT"
+      - name: Scan the image for critical, already fixed vulnerabilities (checksum-pinned)
+        env:
+          REF: ${{ steps.ref.outputs.ref }}
+        run: |
+          set -euo pipefail
+          curl -sSfL -o "$RUNNER_TEMP/trivy.tgz" https://github.com/aquasecurity/trivy/releases/download/v0.75.0/trivy_0.75.0_Linux-64bit.tar.gz
+          echo "c6e65abddb348e25f10549df887045629cf28cc72453cd1c63acb717316b3f3f  $RUNNER_TEMP/trivy.tgz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/trivy.tgz" -C "$RUNNER_TEMP" trivy
+          "$RUNNER_TEMP/trivy" image --scanners vuln --ignore-unfixed --severity CRITICAL --exit-code 1 "$REF"
+
+  release:
+    name: Migrate, try without traffic, release
+    needs: [preflight, verify, image]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions: { contents: read, id-token: write }
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false # never interrupted half way through a migration
+    env:
+      IMAGE_REF: ${{ needs.image.outputs.ref }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - id: fresh
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          if [ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA" ]; then echo "go=true" >> "$GITHUB_OUTPUT"
+          else echo "A newer commit arrived while this one was being checked; it releases itself." >> "$GITHUB_STEP_SUMMARY"; fi
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: steps.fresh.outputs.go == 'true'
+        with: { node-version: 24, cache: npm }
+      - name: Tools for the live checks (before anything is changed)
+        if: steps.fresh.outputs.go == 'true'
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          curl -sSfL -o "$RUNNER_TEMP/cloud-sql-proxy" https://storage.googleapis.com/cloud-sql-connectors/cloud-sql-proxy/v2.14.3/cloud-sql-proxy.linux.amd64
+          chmod +x "$RUNNER_TEMP/cloud-sql-proxy"
+          command -v psql
+      - uses: google-github-actions/auth@c200f3691d83b41bf9bbd8638997a462592937ed # v2
+        if: steps.fresh.outputs.go == 'true'
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WIF_PROVIDER }}
+          service_account: ${{ secrets.GCP_DEPLOYER_SA }}
+      - uses: google-github-actions/setup-gcloud@e427ad8a34f8676edf47cf7d7925499adf3eb74f # v2
+        if: steps.fresh.outputs.go == 'true'
+      - name: Back up and migrate the database (only when there is something new)
+        if: steps.fresh.outputs.go == 'true'
+        run: |
+          set -euo pipefail
+          "$RUNNER_TEMP/cloud-sql-proxy" "$DB_PROJECT:$GCP_REGION:$DB_INSTANCE" --port 6432 > /tmp/proxy.log 2>&1 &
+          trap "kill $! 2>/dev/null || true" EXIT
+          for _ in $(seq 30); do pg_isready -q -h 127.0.0.1 -p 6432 && break; sleep 1; done
+          RAW="$(gcloud secrets versions access latest --secret="$DB_ADMIN_SECRET" --project="$GCP_PROJECT")"
+          DB_URL="$(printf '%s' "$RAW" | tr -d '\r\n' | sed -E 's#^(postgres(ql)?://[^@/]*@)[^/]*(/[^?]*).*$#\1127.0.0.1:6432\3#')"
+          echo "::add-mask::$DB_URL"
+          export DB_URL
+          PENDING="$(bash scripts/db/migrate-live.sh plan)"
+          if [ -z "$PENDING" ]; then echo "- Database: nothing to apply" >> "$GITHUB_STEP_SUMMARY"; else
+            printf -- '- Database, applied in this release:\n%s\n' "$(sed 's/^/  - /' <<< "$PENDING")" >> "$GITHUB_STEP_SUMMARY"
+            gcloud sql backups create --instance="$DB_INSTANCE" --project="$DB_PROJECT" --description="before tori ${GITHUB_SHA::7}"
+          fi
+          bash scripts/db/migrate-live.sh apply
+          [ "$(psql -XqAt "$DB_URL" -c 'select count(*) from private.lint_violations()')" = 0 ] || { echo "::error::private.lint_violations() is not empty"; exit 1; }
+      - name: Create the revision without traffic
+        if: steps.fresh.outputs.go == 'true'
+        id: candidate
+        run: |
+          set -euo pipefail
+          TAG="cand-${GITHUB_SHA::7}"
+          gcloud run deploy "$SERVICE" --project="$GCP_PROJECT" --region="$GCP_REGION" --image="$IMAGE_REF" --no-traffic --tag="$TAG" \
+            --update-env-vars="RELEASE_SHA=$GITHUB_SHA" --update-labels="commit-sha=$GITHUB_SHA" --quiet
+          gcloud run services describe "$SERVICE" --project="$GCP_PROJECT" --region="$GCP_REGION" --format=json > /tmp/service.json
+          URL="$(jq -r --arg t "$TAG" '.status.traffic[] | select(.tag == $t) | .url' /tmp/service.json)"
+          REV="$(jq -r --arg t "$TAG" '.status.traffic[] | select(.tag == $t) | .revisionName' /tmp/service.json)"
+          [ -n "$URL" ] && [ -n "$REV" ] || { echo "::error::the new revision has no address"; exit 1; }
+          { echo "url=$URL"; echo "rev=$REV"; echo "tag=$TAG"; echo "public=$(jq -r .status.url /tmp/service.json)"; } >> "$GITHUB_OUTPUT"
+      - name: Live checks on the new revision (visitors still see the old one)
+        if: steps.fresh.outputs.go == 'true'
+        env:
+          CLOUD_URL: ${{ steps.candidate.outputs.url }}
+          CLOUD_SHA: ${{ github.sha }}
+        run: npx playwright test --config playwright.cloud.config.ts --grep-invert "@writes|@signin|@speed"
+      - name: Give it the traffic
+        if: steps.fresh.outputs.go == 'true'
+        env:
+          REV: ${{ steps.candidate.outputs.rev }}
+          TAG: ${{ steps.candidate.outputs.tag }}
+        run: |
+          gcloud run services update-traffic "$SERVICE" --project="$GCP_PROJECT" --region="$GCP_REGION" --to-revisions="$REV=100" --quiet
+          { echo "- Released: \`$GITHUB_SHA\`"; echo "- Image: \`$IMAGE_REF\`"; echo "- Revision: \`$REV\`"; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Live checks on the public address, sign-in page included
+        if: steps.fresh.outputs.go == 'true'
+        env:
+          CLOUD_URL: ${{ steps.candidate.outputs.public }}
+          CLOUD_SHA: ${{ github.sha }}
+        run: npx playwright test --config playwright.cloud.config.ts --grep-invert "@writes|@speed"
+      - name: Remove the temporary address
+        if: always() && steps.candidate.outputs.tag != ''
+        env: { TAG: "${{ steps.candidate.outputs.tag }}" }
+        run: gcloud run services update-traffic "$SERVICE" --project="$GCP_PROJECT" --region="$GCP_REGION" --remove-tags="$TAG" --quiet
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with: { name: live-checks, path: test-results/, retention-days: 7 }

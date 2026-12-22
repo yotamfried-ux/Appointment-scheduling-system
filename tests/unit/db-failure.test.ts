@@ -23,11 +23,11 @@ describe("classifyDbFailure (readiness diagnostics)", () => {
   it("never repeats any text of the error (it may contain a key or a host)", () => {
     const reasons = [
       classifyDbFailure({ status: 401, message: "Invalid API key sb_secret_abcdef" }),
-      classifyDbFailure(new Error("connect ECONNREFUSED db.example.supabase.co:5432")),
+      classifyDbFailure(new Error("connect ECONNREFUSED db.example.internal:5432")),
       classifyDbFailure("anything sb_secret_zzz"),
     ];
     for (const r of reasons) expect(r).toMatch(/^[a-z0-9_]+$/);
-    expect(reasons.join(" ")).not.toMatch(/sb_secret|supabase|example/);
+    expect(reasons.join(" ")).not.toMatch(/sb_secret|internal|example/);
   });
   it("falls back to a neutral word", () => {
     expect(classifyDbFailure(new Error("weird"))).toBe("unknown");

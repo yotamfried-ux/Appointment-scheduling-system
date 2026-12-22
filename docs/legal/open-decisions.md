@@ -1,5 +1,7 @@
 # Decisions and gaps before a real production launch (reconciled 2026-11-14)
 
+> **2026-12-22:** this document was written before the move to Google Cloud and is kept as a record. Where it says Supabase read Cloud SQL and Identity Platform; where it says Vercel read Cloud Run and Cloud Scheduler. Current facts: [INFRASTRUCTURE.md](../../INFRASTRUCTURE.md).
+
 Owner: the owner of D2R (the only person who runs the system). This file is the single list of what is decided, what is built, and what must still be closed **before the product takes real customers in production**. It is engineering evidence, not legal advice; it approves nothing. Status words: DECIDED, BUILT, GAP (must close before production), LATER (after launch), TO DECIDE.
 
 ## A. Decided by the owner on 2026-10-20 (and what was done)

@@ -2,9 +2,9 @@ import { isPreviewWithoutDb } from "@/lib/preview-isolation";
 import { createPgClient } from "@/lib/db/pg-client";
 import { createFirebaseAuthAdapter } from "@/lib/auth/firebase-adapter";
 import { getServerSession } from "@/lib/auth/firebase-session";
-import type { SupabaseClient } from "@/lib/db-stub";
+import type { DbClient } from "@/lib/db/types";
 
-export async function createClient(): Promise<SupabaseClient> {
+export async function createClient(): Promise<DbClient> {
   if (isPreviewWithoutDb()) {
     throw new Error("Database is disabled in this Preview environment because no isolated database is configured.");
   }

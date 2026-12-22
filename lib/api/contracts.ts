@@ -1,5 +1,5 @@
 // API contracts (docs/03 §6). One Zod schema per request/response, shared by route handlers, the typed client
-// and the contract tests. When the lab store is replaced by Supabase (stages 2–4) these stay unchanged.
+// and the contract tests. The lab store and the database answer in the same shapes.
 import { z } from "zod";
 import { KIND_IDS } from "@/modules/tenancy/business-kind";
 import { normalizePhone } from "@/lib/phone";

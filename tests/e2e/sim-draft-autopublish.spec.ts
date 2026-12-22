@@ -3,7 +3,6 @@ import { loginAs, makeBusiness } from "./helpers/business";
 
 // SIM 4 · A business that is still a draft (publishing failed or was never pressed) goes live by itself when its owner opens the dashboard.
 // Old behaviour: the owner had to find and press "פרסום הקישור"; until then customers got a 404.
-test.skip(!process.env.E2E_REAL_SUPABASE, "needs local Supabase: `npm run db:start && source scripts/local-env.sh`");
 
 test("opening the dashboard publishes a draft business; the booking page answers 200 and the status says published", async ({ page, request }) => {
   const b = await makeBusiness("barber", { publish: false });

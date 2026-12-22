@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
+import { createClient } from "@/lib/db/server";
 import { checkSession } from "@/lib/auth/live-session";
 import { isPlatformAdmin, getDashboardMetrics, listBusinesses, getSystemErrors } from "@/modules/admin/service";
 import { AppShell, WIDE } from "@/components/app-shell";
@@ -15,18 +15,18 @@ export const metadata = {
 };
 
 export default async function AdminPage() {
-  const supabase = await createClient();
-  const { data: claimsData } = await supabase.auth.getClaims();
-  const gate = claimsData?.claims ? await checkSession(supabase, claimsData.claims) : null;
+  const db = await createClient();
+  const { data: claimsData } = await db.auth.getClaims();
+  const gate = claimsData?.claims ? await checkSession(db, claimsData.claims) : null;
 
   if (!gate?.live) {
     redirect("/auth/login?next=/admin");
   }
 
-  const { data: userData } = await supabase.auth.getUser();
+  const { data: userData } = await db.auth.getUser();
   const userEmail = userData.user?.email ?? "";
 
-  const isAdmin = await isPlatformAdmin(supabase);
+  const isAdmin = await isPlatformAdmin(db);
   if (!isAdmin) {
     return (
       <AppShell email={userEmail} width="max-w-xl">
@@ -53,9 +53,9 @@ export default async function AdminPage() {
   }
 
   const [metrics, businesses, errors] = await Promise.all([
-    getDashboardMetrics(supabase),
-    listBusinesses(supabase, { limit: 100 }),
-    getSystemErrors(supabase, 50),
+    getDashboardMetrics(db),
+    listBusinesses(db, { limit: 100 }),
+    getSystemErrors(db, 50),
   ]);
 
   const deploymentCommit =

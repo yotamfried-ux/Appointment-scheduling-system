@@ -1,12 +1,12 @@
 import "server-only";
-import type { SupabaseClient } from "@/lib/db-stub";
+import type { DbClient } from "@/lib/db/types";
 import type { z } from "zod";
 import type * as C from "@/lib/api/contracts";
 import { fail } from "@/lib/api/http";
 import { checkSession } from "@/lib/auth/live-session";
 import { legalAccepted } from "@/lib/legal/gate";
 import { myBilling, requireFeature } from "@/modules/billing/entitlements";
-import { createClient } from "@/lib/supabase/server";
+import { createClient } from "@/lib/db/server";
 import { normalizePhone } from "@/lib/phone";
 import { addDaysIso } from "@/modules/availability/slots";
 import { insideHours, teamWindowsForDate } from "@/modules/availability/team";
@@ -18,36 +18,36 @@ import { systemClock, zonedParts, zonedTimeToUtc } from "@/platform/clock";
 // Owner operations run as the signed-in user: Row Level Security decides what is visible, the RPCs decide what may change.
 // The business is derived from the session (first membership), never from anything the request says.
 export interface OwnerCtx {
-  supabase: SupabaseClient;
+  db: DbClient;
   business: { id: string; name: string; kind: BusinessKindId; timezone: string; waitlist_enabled: boolean; waitlist_auto_offer: boolean };
   /** The caller's role in that business (staff < admin < owner); decided by the database, read here only to shape the UI and refuse early. */
   role: string;
 }
 
 export async function ownerContext(): Promise<OwnerCtx> {
-  const supabase = await createClient();
-  const { data } = await supabase.auth.getClaims();
+  const db = await createClient();
+  const { data } = await db.auth.getClaims();
   const claims = data?.claims;
-  const gate = claims ? await checkSession(supabase, claims) : null;
+  const gate = claims ? await checkSession(db, claims) : null;
   if (!claims || !gate?.live) throw fail("UNAUTHENTICATED", "יש להתחבר מחדש.");
   if (!gate.secondFactor) throw fail("UNAUTHENTICATED", "נדרש אימות דו-שלבי.");
   const [accepted, joined] = await Promise.all([
-    legalAccepted(supabase),
-    supabase.from("business_members").select("role, businesses!inner(id, name, kind, timezone, waitlist_enabled, waitlist_auto_offer, created_at)").eq("user_id", String(claims.sub)).order("businesses(created_at)").limit(1),
+    legalAccepted(db),
+    db.from("business_members").select("role, businesses!inner(id, name, kind, timezone, waitlist_enabled, waitlist_auto_offer, created_at)").eq("user_id", String(claims.sub)).order("businesses(created_at)").limit(1),
   ]);
   if (!accepted) throw fail("FORBIDDEN", "יש לאשר את התנאים ומדיניות הפרטיות המעודכנים לפני המשך השימוש.");
   const row = joined.data?.[0] as { role?: string; businesses?: OwnerCtx["business"] | OwnerCtx["business"][] } | undefined;
   const embedded = Array.isArray(row?.businesses) ? row?.businesses[0] : row?.businesses;
   if (!joined.error && embedded && row?.role) {
     const { id, name, kind, timezone, waitlist_enabled, waitlist_auto_offer } = embedded;
-    return { supabase, business: { id, name, kind, timezone, waitlist_enabled, waitlist_auto_offer }, role: row.role };
+    return { db, business: { id, name, kind, timezone, waitlist_enabled, waitlist_auto_offer }, role: row.role };
   }
   if (joined.error) console.error(JSON.stringify({ level: "warn", msg: "owner context: joined read failed, using the two-step read", code: joined.error.code }));
-  const { data: rows } = await supabase.from("businesses").select("id, name, kind, timezone, waitlist_enabled, waitlist_auto_offer").order("created_at").limit(1);
+  const { data: rows } = await db.from("businesses").select("id, name, kind, timezone, waitlist_enabled, waitlist_auto_offer").order("created_at").limit(1);
   const b = rows?.[0] as OwnerCtx["business"] | undefined;
   if (!b) throw fail("FORBIDDEN", "אין עסק מקושר לחשבון.");
-  const { data: m } = await supabase.from("business_members").select("role").eq("business_id", b.id).eq("user_id", String(claims.sub)).maybeSingle();
-  return { supabase, business: b, role: (m?.role as string | undefined) ?? "staff" };
+  const { data: m } = await db.from("business_members").select("role").eq("business_id", b.id).eq("user_id", String(claims.sub)).maybeSingle();
+  return { db, business: b, role: (m?.role as string | undefined) ?? "staff" };
 }
 
 const hhmmToMinutes = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
@@ -135,7 +135,7 @@ export async function agenda(
   const queryEndDate = validRange && validRange.to > date ? validRange.to : date;
   const from = zonedTimeToUtc(queryStartDate, 0, tz);
   const to = zonedTimeToUtc(addDaysIso(queryEndDate, 1), 0, tz);
-  const dayQuery = ctx.supabase
+  const dayQuery = ctx.db
     .from("appointments")
     .select(COLUMNS)
     .eq("business_id", ctx.business.id)
@@ -143,12 +143,12 @@ export async function agenda(
     .lt("starts_at", to.toISOString());
 
   const [pay, appts, cal, svcs, svcStaff, inbox, dead, wl, version, billing] = await Promise.all([
-    ctx.supabase.from("payment_connections").select("status").eq("business_id", ctx.business.id).maybeSingle(),
+    ctx.db.from("payment_connections").select("status").eq("business_id", ctx.business.id).maybeSingle(),
     (personId ? dayQuery.eq("resource_id", personId) : dayQuery).order("starts_at").limit(validRange ? 1500 : 300),
-    loadTeamCalendar(ctx.supabase, ctx.business.id),
-    ctx.supabase.from("services").select("id, name, duration_minutes, locations").eq("business_id", ctx.business.id).eq("active", true).eq("capacity", 1).order("position"),
-    loadServiceStaff(ctx.supabase, ctx.business.id),
-    ctx.supabase
+    loadTeamCalendar(ctx.db, ctx.business.id),
+    ctx.db.from("services").select("id, name, duration_minutes, locations").eq("business_id", ctx.business.id).eq("active", true).eq("capacity", 1).order("position"),
+    loadServiceStaff(ctx.db, ctx.business.id),
+    ctx.db
       .from("appointments")
       .select(COLUMNS)
       .eq("business_id", ctx.business.id)
@@ -156,7 +156,7 @@ export async function agenda(
       .gte("starts_at", new Date(systemClock.now().getTime() - 86_400_000).toISOString())
       .order("starts_at")
       .limit(50),
-    ctx.supabase
+    ctx.db
       .from("notification_log")
       .select("id, type, failure_code, appointments(starts_at, customer_id, customers(id, full_name)), waitlist_offers(slot_starts_at, waitlist_entries(customer_id, customers(id, full_name)))")
       .eq("business_id", ctx.business.id)
@@ -165,7 +165,7 @@ export async function agenda(
       .gte("created_at", new Date(systemClock.now().getTime() - 7 * 86_400_000).toISOString())
       .order("created_at", { ascending: false })
       .limit(100),
-    ctx.supabase
+    ctx.db
       .from("waitlist_entries")
       .select("id, on_date, from_minute, to_minute, status, customers(full_name, phone), services(name), waitlist_offers(status, expires_at, slot_starts_at)")
       .eq("business_id", ctx.business.id)
@@ -179,7 +179,7 @@ export async function agenda(
   ]);
   const inactiveIds = cal.people.filter((p) => !p.active).map((p) => p.id);
   const orphanRows = inactiveIds.length
-    ? await ctx.supabase.from("appointments").select("id, starts_at, resource_id, customers(full_name)", { count: "exact" }).eq("business_id", ctx.business.id).in("resource_id", inactiveIds).in("status", ["pending", "confirmed", "cancellation_requested"]).gt("starts_at", systemClock.now().toISOString()).order("starts_at").limit(5)
+    ? await ctx.db.from("appointments").select("id, starts_at, resource_id, customers(full_name)", { count: "exact" }).eq("business_id", ctx.business.id).in("resource_id", inactiveIds).in("status", ["pending", "confirmed", "cancellation_requested"]).gt("starts_at", systemClock.now().toISOString()).order("starts_at").limit(5)
     : null;
   const orphans = {
     total: orphanRows?.count ?? 0,
@@ -306,14 +306,14 @@ export function mapError(e: { code?: string | null; message?: string | null }) {
 export async function createManual(ctx: OwnerCtx, input: C.CreateManualInput): Promise<z.infer<typeof C.CreateManualResponse>> {
   const phone = normalizePhone(input.customer.phone);
   if (!phone) throw fail("VALIDATION_FAILED", "הבקשה אינה תקינה.", [{ field: "customer.phone", message: "מספר הטלפון אינו תקין." }]);
-  const { data: svc } = await ctx.supabase.from("services").select("id, duration_minutes").eq("id", input.serviceId).eq("business_id", ctx.business.id).eq("active", true).maybeSingle();
+  const { data: svc } = await ctx.db.from("services").select("id, duration_minutes").eq("id", input.serviceId).eq("business_id", ctx.business.id).eq("active", true).maybeSingle();
   if (!svc) throw fail("SERVICE_UNAVAILABLE", "השירות אינו זמין.");
   const startMin = hhmmToMinutes(input.time);
-  const cal = await loadTeamCalendar(ctx.supabase, ctx.business.id);
+  const cal = await loadTeamCalendar(ctx.db, ctx.business.id);
   const active = cal.people.filter((p) => p.active);
   if (input.personId && !active.some((p) => p.id === input.personId)) throw fail("VALIDATION_FAILED", "האדם שנבחר אינו פעיל.", [{ field: "personId", message: "האדם שנבחר אינו פעיל." }]);
   const inside = insideHours({ date: input.date, startMinute: startMin, durationMinutes: svc.duration_minutes as number, people: input.personId ? active.filter((p) => p.id === input.personId) : active, rules: cal.rules, exceptions: cal.exceptions });
-  const { data, error } = await ctx.supabase.rpc("create_manual_appointment_team", {
+  const { data, error } = await ctx.db.rpc("create_manual_appointment_team", {
     p_business: ctx.business.id,
     p_service: svc.id,
     p_starts_at: zonedTimeToUtc(input.date, startMin, ctx.business.timezone).toISOString(),
@@ -333,14 +333,14 @@ export async function createManual(ctx: OwnerCtx, input: C.CreateManualInput): P
 
 /** RSC-04: the owner moves a booking. Whether the new time is inside opening hours is computed here (flag only, as for manual bookings): the owner may book anywhere. */
 export async function moveAppointment(ctx: OwnerCtx, id: string, input: z.infer<typeof C.OwnerMoveRequest>): Promise<z.infer<typeof C.OwnerMoveResponse>> {
-  const { data: row } = await ctx.supabase.from("appointments").select("service_snapshot, resource_id").eq("id", id).maybeSingle();
+  const { data: row } = await ctx.db.from("appointments").select("service_snapshot, resource_id").eq("id", id).maybeSingle();
   if (!row) throw fail("NOT_FOUND", "לא נמצא.");
   const startMin = hhmmToMinutes(input.time);
   const duration = Number((row.service_snapshot as { durationMinutes?: number }).durationMinutes ?? 30);
-  const cal = await loadTeamCalendar(ctx.supabase, ctx.business.id);
+  const cal = await loadTeamCalendar(ctx.db, ctx.business.id);
   const target = input.personId ?? (row.resource_id as string);
   const inside = insideHours({ date: input.date, startMinute: startMin, durationMinutes: duration, people: cal.people.filter((p) => p.id === target), rules: cal.rules, exceptions: cal.exceptions });
-  const { data, error } = await ctx.supabase.rpc("owner_move_appointment", {
+  const { data, error } = await ctx.db.rpc("owner_move_appointment", {
     p_id: id,
     p_new_start: zonedTimeToUtc(input.date, startMin, ctx.business.timezone).toISOString(),
     p_out_of_availability: !inside,
@@ -366,7 +366,7 @@ const DB_ACTION: Record<z.infer<typeof C.OwnerAction>, string> = {
 };
 
 export async function transition(ctx: OwnerCtx, id: string, action: z.infer<typeof C.OwnerAction>): Promise<z.infer<typeof C.OwnerTransitionResponse>> {
-  const { data, error } = await ctx.supabase.rpc("transition_appointment", { p_id: id, p_action: DB_ACTION[action] });
+  const { data, error } = await ctx.db.rpc("transition_appointment", { p_id: id, p_action: DB_ACTION[action] });
   if (error) throw mapError(error);
   const r = data as { id: string; status: string };
   return { id: r.id, status: statusOf(r.status) };
@@ -375,7 +375,7 @@ export async function transition(ctx: OwnerCtx, id: string, action: z.infer<type
 /** A cheap marker that changes whenever something the dashboard shows changes (appointments, waitlist, undelivered mail). */
 export async function changeVersion(ctx: OwnerCtx): Promise<string> {
   const latest = async (table: string, column: string) => {
-    const { data } = await ctx.supabase.from(table).select(column).eq("business_id", ctx.business.id).order(column, { ascending: false }).limit(1);
+    const { data } = await ctx.db.from(table).select(column).eq("business_id", ctx.business.id).order(column, { ascending: false }).limit(1);
     return ((data as unknown as Record<string, string>[] | null)?.[0]?.[column] ?? "0") as string;
   };
   const [a, w, n] = await Promise.all([latest("appointments", "updated_at"), latest("waitlist_entries", "updated_at"), latest("notification_log", "created_at")]);
@@ -384,22 +384,22 @@ export async function changeVersion(ctx: OwnerCtx): Promise<string> {
 
 // ---------------------------------------------------------------- waitlist (owner)
 export async function waitlistRemove(ctx: OwnerCtx, id: string): Promise<void> {
-  const { error } = await ctx.supabase.rpc("waitlist_owner_remove", { p_entry: id });
+  const { error } = await ctx.db.rpc("waitlist_owner_remove", { p_entry: id });
   if (error) throw mapError(error);
 }
 
 export async function waitlistOffer(ctx: OwnerCtx, id: string, time: string): Promise<void> {
-  const { data: e } = await ctx.supabase.from("waitlist_entries").select("on_date").eq("id", id).eq("business_id", ctx.business.id).maybeSingle();
+  const { data: e } = await ctx.db.from("waitlist_entries").select("on_date").eq("id", id).eq("business_id", ctx.business.id).maybeSingle();
   if (!e) throw fail("NOT_FOUND", "לא נמצא.");
   const startsAt = zonedTimeToUtc(e.on_date as string, hhmmToMinutes(time), ctx.business.timezone);
-  const { error } = await ctx.supabase.rpc("waitlist_manual_offer", { p_entry: id, p_starts_at: startsAt.toISOString() });
+  const { error } = await ctx.db.rpc("waitlist_manual_offer", { p_entry: id, p_starts_at: startsAt.toISOString() });
   if (error) throw mapError(error);
 }
 
 export async function waitlistSettings(ctx: OwnerCtx, input: { autoOffer?: boolean; enabled?: boolean }): Promise<void> {
   if (input.enabled === true || input.autoOffer === true) await requireFeature(ctx, "waitlist");
   const patch = { ...(input.autoOffer !== undefined ? { waitlist_auto_offer: input.autoOffer } : {}), ...(input.enabled !== undefined ? { waitlist_enabled: input.enabled } : {}) };
-  const { data, error } = await ctx.supabase.from("businesses").update(patch).eq("id", ctx.business.id).select("id");
+  const { data, error } = await ctx.db.from("businesses").update(patch).eq("id", ctx.business.id).select("id");
   if (error) throw mapError(error);
   if (!data?.length) throw fail("FORBIDDEN", "רק מנהל העסק יכול לשנות את ההגדרה.");
 }

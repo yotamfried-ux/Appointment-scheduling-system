@@ -6,17 +6,17 @@ import { Logo } from "@/components/brand/logo";
 import { Button } from "@/components/ui/button";
 import { ACCEPTED_DOCS, LEGAL } from "@/lib/legal/config";
 import { missingAcceptances } from "@/lib/legal/gate";
-import { createClient } from "@/lib/supabase/server";
+import { createClient } from "@/lib/db/server";
 
 export const metadata = { title: "עדכון תנאים", robots: { index: false, follow: false } };
 
 // Reachable only when signed in (proxy.ts), and deliberately NOT behind the gate it serves.
 export default async function AcceptPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const t = await getTranslations("legal.accept");
-  const supabase = await createClient();
-  const { data } = await supabase.auth.getClaims();
+  const db = await createClient();
+  const { data } = await db.auth.getClaims();
   if (!data?.claims) redirect("/auth/login");
-  if ((await missingAcceptances(supabase)).length === 0) redirect("/dashboard");
+  if ((await missingAcceptances(db)).length === 0) redirect("/dashboard");
   const { error } = await searchParams;
   return (
     <div className="min-h-svh">

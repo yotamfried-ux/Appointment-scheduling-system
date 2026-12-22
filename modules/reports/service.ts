@@ -18,7 +18,7 @@ export const SOURCE_LABEL_HE: Record<string, string> = {
 
 /** Report numbers: SQL groups raw counts by local day × service × status, `summarize` (the one metric module) turns them into figures. */
 export async function report(ctx: OwnerCtx, from: string, to: string): Promise<Summary & { range: { from: string; to: string }; timezone: string }> {
-  const { data, error } = await ctx.supabase.rpc("owner_report", { p_business: ctx.business.id, p_from: from, p_to: to });
+  const { data, error } = await ctx.db.rpc("owner_report", { p_business: ctx.business.id, p_from: from, p_to: to });
   if (error) {
     if (error.code === "23514") throw fail("VALIDATION_FAILED", "טווח התאריכים אינו תקין (עד 400 יום).");
     throw mapError(error);
@@ -39,9 +39,9 @@ export interface PaymentReport {
   customers: { id: string; name: string; cents: number; visits: { id: string; date: string; service: string; cents: number; sent: boolean }[] }[];
 }
 
-/** PAY-09: what came in and what is still unpaid (definitions: supabase/migrations/20261222020000_report_payments.sql). */
+/** PAY-09: what came in and what is still unpaid (definitions: db/migrations/20261222020000_report_payments.sql). */
 export async function paymentReport(ctx: OwnerCtx, from: string, to: string): Promise<PaymentReport> {
-  const { data, error } = await ctx.supabase.rpc("owner_payment_report", { p_business: ctx.business.id, p_from: from, p_to: to });
+  const { data, error } = await ctx.db.rpc("owner_payment_report", { p_business: ctx.business.id, p_from: from, p_to: to });
   if (error) throw mapError(error);
   if (!data) throw fail("NOT_FOUND", "לא נמצא.");
   return data as PaymentReport;
@@ -55,7 +55,7 @@ export function requireAdmin(ctx: OwnerCtx) {
 }
 
 async function audit(ctx: OwnerCtx, kind: "customers" | "appointments", rows: number) {
-  const { error } = await ctx.supabase.rpc("export_audit", { p_business: ctx.business.id, p_kind: kind, p_rows: rows });
+  const { error } = await ctx.db.rpc("export_audit", { p_business: ctx.business.id, p_kind: kind, p_rows: rows });
   if (error) throw mapError(error);
 }
 
@@ -94,13 +94,13 @@ const APPOINTMENT_HEADERS = ["אסמכתא", "תאריך", "שעה", "שירות
 export async function exportCustomers(ctx: OwnerCtx): Promise<{ filename: string; body: ReadableStream<Uint8Array> }> {
   requireAdmin(ctx);
   await requireFeature(ctx, "export");
-  const { count, error } = await ctx.supabase.from("customers").select("id", { count: "exact", head: true }).eq("business_id", ctx.business.id);
+  const { count, error } = await ctx.db.from("customers").select("id", { count: "exact", head: true }).eq("business_id", ctx.business.id);
   if (error) throw mapError(error);
   await audit(ctx, "customers", count ?? 0); // recorded before any data leaves
   async function* pages() {
     let after: string | null = null;
     for (;;) {
-      const { data, error: e } = await ctx.supabase.rpc("owner_customers_page", { p_business: ctx.business.id, p_after: after, p_limit: PAGE });
+      const { data, error: e } = await ctx.db.rpc("owner_customers_page", { p_business: ctx.business.id, p_after: after, p_limit: PAGE });
       if (e) throw new Error("export failed");
       const rows = (data ?? []) as { id: string; full_name: string; phone: string; email: string | null; created_at: string; visits: number; no_shows: number; cancellations: number; last_visit: string | null; spent_cents: number | string }[];
       if (!rows.length) return;
@@ -115,13 +115,13 @@ export async function exportCustomers(ctx: OwnerCtx): Promise<{ filename: string
 export async function exportCustomersXlsx(ctx: OwnerCtx): Promise<{ filename: string; body: Uint8Array }> {
   requireAdmin(ctx);
   await requireFeature(ctx, "export");
-  const { count, error } = await ctx.supabase.from("customers").select("id", { count: "exact", head: true }).eq("business_id", ctx.business.id);
+  const { count, error } = await ctx.db.from("customers").select("id", { count: "exact", head: true }).eq("business_id", ctx.business.id);
   if (error) throw mapError(error);
   await audit(ctx, "customers", count ?? 0);
   const allRows: (string | number)[][] = [];
   let after: string | null = null;
   for (;;) {
-    const { data, error: e } = await ctx.supabase.rpc("owner_customers_page", { p_business: ctx.business.id, p_after: after, p_limit: PAGE });
+    const { data, error: e } = await ctx.db.rpc("owner_customers_page", { p_business: ctx.business.id, p_after: after, p_limit: PAGE });
     if (e) throw new Error("export failed");
     const rows = (data ?? []) as { id: string; full_name: string; phone: string; email: string | null; created_at: string; visits: number; no_shows: number; cancellations: number; last_visit: string | null; spent_cents: number | string }[];
     if (!rows.length) break;
@@ -153,13 +153,13 @@ export async function exportAppointments(ctx: OwnerCtx, from: string, to: string
   const tz = ctx.business.timezone;
   const lo = zonedTimeToUtc(from, 0, tz).toISOString();
   const hi = zonedTimeToUtc(addDaysIso(to, 1), 0, tz).toISOString();
-  const { count, error } = await ctx.supabase.from("appointments").select("id", { count: "exact", head: true }).eq("business_id", ctx.business.id).gte("starts_at", lo).lt("starts_at", hi);
+  const { count, error } = await ctx.db.from("appointments").select("id", { count: "exact", head: true }).eq("business_id", ctx.business.id).gte("starts_at", lo).lt("starts_at", hi);
   if (error) throw mapError(error);
   await audit(ctx, "appointments", count ?? 0);
   async function* pages() {
     let cursor: { t: string; id: string } | null = null;
     for (;;) {
-      let q = ctx.supabase
+      let q = ctx.db
         .from("appointments")
         .select("id, reference, status, starts_at, price_cents, source, service_snapshot, customers(full_name, phone)")
         .eq("business_id", ctx.business.id)
@@ -191,13 +191,13 @@ export async function exportAppointmentsXlsx(ctx: OwnerCtx, from: string, to: st
   const tz = ctx.business.timezone;
   const lo = zonedTimeToUtc(from, 0, tz).toISOString();
   const hi = zonedTimeToUtc(addDaysIso(to, 1), 0, tz).toISOString();
-  const { count, error } = await ctx.supabase.from("appointments").select("id", { count: "exact", head: true }).eq("business_id", ctx.business.id).gte("starts_at", lo).lt("starts_at", hi);
+  const { count, error } = await ctx.db.from("appointments").select("id", { count: "exact", head: true }).eq("business_id", ctx.business.id).gte("starts_at", lo).lt("starts_at", hi);
   if (error) throw mapError(error);
   await audit(ctx, "appointments", count ?? 0);
   const allRows: (string | number)[][] = [];
   let cursor: { t: string; id: string } | null = null;
   for (;;) {
-    let q = ctx.supabase
+    let q = ctx.db
       .from("appointments")
       .select("id, reference, status, starts_at, price_cents, source, service_snapshot, customers(full_name, phone)")
       .eq("business_id", ctx.business.id)

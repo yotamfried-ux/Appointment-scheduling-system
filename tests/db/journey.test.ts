@@ -17,7 +17,7 @@ const date = addDaysIso(new Date().toISOString().slice(0, 10), 5);
 const TERMS = { terms: LEGAL.terms.version, privacy: LEGAL.privacy.version };
 let ctx: OwnerCtx;
 let slug: string;
-const supabase = createPgClient("public", { session: { userId, jwt: { sub: userId, aal: "aal1" } } });
+const db = createPgClient("public", { session: { userId, jwt: { sub: userId, aal: "aal1" } } });
 
 beforeAll(async () => {
   await sql("insert into public.app_users (id, tenant_id, firebase_uid, email, email_confirmed_at) values ($1,'t',$2,'owner-journey@example.com',now())", [userId, userId]);
@@ -26,21 +26,21 @@ beforeAll(async () => {
 describe("business journey on real PostgreSQL", () => {
   it("creates and publishes a business with services and hours", async () => {
     const t = await import("@/modules/tenancy/service");
-    const r = await t.createBusiness(supabase, { name: "מספרת המסע", kind: "barber", phone: "+972501112233", ownerName: "יעל לוי", services: [{ name: "תספורת", durationMinutes: 30, priceNis: 90 }], hours: HOURS } as unknown as Parameters<typeof t.createBusiness>[1]);
+    const r = await t.createBusiness(db, { name: "מספרת המסע", kind: "barber", phone: "+972501112233", ownerName: "יעל לוי", services: [{ name: "תספורת", durationMinutes: 30, priceNis: 90 }], hours: HOURS } as unknown as Parameters<typeof t.createBusiness>[1]);
     expect(r).toMatchObject({ ok: true });
     if (!r.ok) return;
-    await t.publishBusiness(supabase, r.value.id);
+    await t.publishBusiness(db, r.value.id);
     slug = r.value.slug;
-    ctx = { supabase, role: "owner", business: { id: r.value.id, name: r.value.name, kind: "barber" as OwnerCtx["business"]["kind"], timezone: "Asia/Jerusalem", waitlist_enabled: true, waitlist_auto_offer: true } };
+    ctx = { db, role: "owner", business: { id: r.value.id, name: r.value.name, kind: "barber" as OwnerCtx["business"]["kind"], timezone: "Asia/Jerusalem", waitlist_enabled: true, waitlist_auto_offer: true } };
   });
 
   it("replaces weekly hours, for the business and for one person", async () => {
     const a = await import("@/modules/availability/repo");
     const { setStaffHours } = await import("@/modules/team/repo");
-    expect(await a.replaceWeeklyHours(supabase, ctx.business.id, HOURS)).toEqual({ ok: true });
-    const now = await a.loadAvailability(supabase, ctx.business.id);
+    expect(await a.replaceWeeklyHours(db, ctx.business.id, HOURS)).toEqual({ ok: true });
+    const now = await a.loadAvailability(db, ctx.business.id);
     expect(now.rules).toHaveLength(7);
-    expect(await setStaffHours(supabase, now.resourceId!, HOURS)).toEqual({ ok: true });
+    expect(await setStaffHours(db, now.resourceId!, HOURS)).toEqual({ ok: true });
   });
 
   it("a customer books a free time once; the same time cannot be sold twice", async () => {
@@ -93,13 +93,13 @@ describe("business journey on real PostgreSQL", () => {
 
   it("the platform admin area works, and only for a platform admin", async () => {
     const a = await import("@/modules/admin/service");
-    expect(await a.isPlatformAdmin(supabase)).toBe(false);
-    await expect(a.getDashboardMetrics(supabase)).rejects.toThrow();
+    expect(await a.isPlatformAdmin(db)).toBe(false);
+    await expect(a.getDashboardMetrics(db)).rejects.toThrow();
     await sql("insert into public.platform_admins (user_id) values ($1)", [userId]);
-    expect(await a.isPlatformAdmin(supabase)).toBe(true);
-    await a.getDashboardMetrics(supabase);
-    expect((await a.listBusinesses(supabase)).some((b) => b.slug === slug)).toBe(true);
-    await a.getSystemErrors(supabase);
+    expect(await a.isPlatformAdmin(db)).toBe(true);
+    await a.getDashboardMetrics(db);
+    expect((await a.listBusinesses(db)).some((b) => b.slug === slug)).toBe(true);
+    await a.getSystemErrors(db);
     await sql("delete from public.platform_admins where user_id = $1", [userId]);
   });
 });

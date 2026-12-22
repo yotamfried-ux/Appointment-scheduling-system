@@ -1,8 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-/**
- * Thin stub replacing @supabase/supabase-js and @supabase/ssr.
- * Runtime database/auth calls fail loudly with NOT_MIGRATED until wired to Cloud SQL (tori_db).
- */
+/** The shape of the database client the services use. Implemented on `pg` in lib/db/pg-client.ts. */
 
 export type EmailOtpType =
   | "signup"
@@ -61,9 +58,9 @@ export interface DbQueryBuilder<T = any[]> extends PromiseLike<DbResult<T | null
   returns: <R = any>() => DbQueryBuilder<R>;
 }
 
-export interface SupabaseClient {
+export interface DbClient {
   from: (relation: string) => DbQueryBuilder<any[]>;
-  schema: (schema: string) => SupabaseClient;
+  schema: (schema: string) => DbClient;
   rpc: (fn: string, params?: Record<string, any>, options?: Record<string, any>) => DbQueryBuilder<any>;
   auth: {
     getUser: (...args: any[]) => Promise<{ data: { user: ({ id: string; email?: string; factors?: any[]; [key: string]: any } | null) }; error: DbError | null }>;
@@ -102,21 +99,4 @@ export interface SupabaseClient {
   };
 }
 
-export function notMigratedError(context: string): Error {
-  return new Error(
-    `NOT_MIGRATED: ${context} requires migration from Supabase to Google Cloud SQL (tori_db).`,
-  );
-}
-
-export function createNotMigratedClient(..._args: any[]): SupabaseClient {
-  const context = typeof _args[0] === "string" ? _args[0] : "database client";
-  const fail = () => {
-    throw notMigratedError(context);
-  };
-  return new Proxy({} as SupabaseClient, {
-    get(_target, prop) {
-      if (prop === "then") return undefined;
-      return fail;
-    },
-  });
-}
+export const unsupportedError = (what: string) => new Error(`NOT_SUPPORTED: ${what}`);

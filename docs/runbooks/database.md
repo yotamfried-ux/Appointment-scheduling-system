@@ -12,9 +12,9 @@
 
 Nothing is lost silently: a booking either commits or the customer is told it did not. No request hangs longer than the deadline (`DB_TIMEOUT_MS`, default 8000).
 
-1. **Confirm:** `curl https://<host>/api/ready` → 503. Check the Supabase dashboard (project status, paused projects on free plans, connection limits).
-2. **If the project is paused or out of connections:** resume / restart it. The app needs no restart: it recovers by itself.
-3. **If it is slow, not down:** Supabase → Reports → slowest queries; `select * from pg_stat_activity where state <> 'idle'`. The public availability endpoint is the heaviest read (~150 ms of server time per 30-day request); a burst of those is the usual cause.
+1. **Confirm:** `curl https://<host>/api/ready` → 503. Check `d2r-shared-pg` in Cloud SQL (state, connections). It is shared: other systems may be affected, or be the cause.
+2. **If the instance is stopped or out of connections:** start it or free connections. A restart affects every system on it. The app needs no restart: it recovers by itself.
+3. **If it is slow, not down:** Cloud SQL → Query Insights; `select * from pg_stat_activity where state <> 'idle'`. The public availability endpoint is the heaviest read (~150 ms of server time per 30-day request); a burst of those is the usual cause.
 4. **Data loss suspected** → [restore.md](restore.md).
 
-Rehearse any time: `npm run db:start`, run the app, `bash scripts/drills/db-down.sh`.
+Rehearse any time: `bash scripts/drills/db-down.sh` against a local PostgreSQL (the header of the script says how).

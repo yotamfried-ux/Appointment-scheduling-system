@@ -8,6 +8,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
+    "db:local": "scripts/db/local-postgres.sh",
     "test:db": "vitest run --config vitest.db.config.mts",
     "test:browser": "playwright test --config playwright.pg.config.ts",
     "test:journeys": "playwright test --project=journeys",

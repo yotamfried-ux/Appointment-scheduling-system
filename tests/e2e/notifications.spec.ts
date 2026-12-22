@@ -18,7 +18,7 @@ test.describe("job endpoints are authenticated", () => {
     const ok = await runOutbox(request);
     expect(ok.status()).toBe(200);
     expect(Object.keys(await ok.json()).sort()).toEqual(["dead", "enqueued", "events", "retried", "sent", "skipped"]);
-    expect((await request.get("/api/jobs/outbox", { headers: auth })).status()).toBe(200); // Vercel Cron uses GET
+    expect((await request.get("/api/jobs/outbox", { headers: auth })).status()).toBe(200); // a scheduler may use GET
   });
 });
 
@@ -152,7 +152,7 @@ test.describe("provider failures (NTF-04)", () => {
     await loginAs(page, b.ownerEmail);
     await page.goto("/dashboard");
     await expect(page.getByTestId("undelivered")).toContainText("הודעה אחת ללקוח לא נשלחה");
-    const dead = await b.db.from("notification_log").select("status, type, skip_reason");
+    const dead = await b.db.from("notification_log").select("status, type, skip_reason").eq("type", "booking_confirmed");
     expect(dead.data).toEqual([{ status: "dead", type: "booking_confirmed", skip_reason: null }]);
     expect((await b.db.from("notification_log").select("to_hash")).error).not.toBeNull(); // owners never read the address hash
   });

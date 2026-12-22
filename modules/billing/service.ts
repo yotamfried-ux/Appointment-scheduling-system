@@ -31,10 +31,10 @@ export async function billingView(ctx: OwnerCtx): Promise<BillingView> {
   const manages = ctx.role === "owner" || ctx.role === "admin";
   const [mine, plans, feats, sub, paid] = await Promise.all([
     myBilling(ctx),
-    ctx.supabase.from("plans").select("id, name, price_cents, interval").eq("active", true).order("position"),
-    ctx.supabase.from("plan_features").select("plan_id, key, bool_value, int_value"),
-    ctx.supabase.from("subscriptions").select("next_plan_id").eq("business_id", ctx.business.id).maybeSingle(),
-    manages ? ctx.supabase.from("billing_charges").select("id, amount_cents, paid_at, document_number, document_url").eq("business_id", ctx.business.id).eq("status", "paid").order("paid_at", { ascending: false }).limit(12) : { data: [] },
+    ctx.db.from("plans").select("id, name, price_cents, interval").eq("active", true).order("position"),
+    ctx.db.from("plan_features").select("plan_id, key, bool_value, int_value"),
+    ctx.db.from("subscriptions").select("next_plan_id").eq("business_id", ctx.business.id).maybeSingle(),
+    manages ? ctx.db.from("billing_charges").select("id, amount_cents, paid_at, document_number, document_url").eq("business_id", ctx.business.id).eq("status", "paid").order("paid_at", { ascending: false }).limit(12) : { data: [] },
   ]);
   if (plans.error || feats.error) throw new Error("billing unavailable");
   const f = (id: string) => (feats.data ?? []).filter((x) => x.plan_id === id);
@@ -64,14 +64,14 @@ function requireManager(ctx: OwnerCtx) {
 
 export async function startCheckout(ctx: OwnerCtx, planId: string, origin: string): Promise<CheckoutResult> {
   requireManager(ctx);
-  const { data } = await ctx.supabase.from("plans").select("id").eq("id", planId).eq("active", true).maybeSingle();
+  const { data } = await ctx.db.from("plans").select("id").eq("id", planId).eq("active", true).maybeSingle();
   if (!data) throw fail("VALIDATION_FAILED", "הבקשה אינה תקינה.", [{ field: "planId", message: "החבילה אינה קיימת." }]);
   const provider = billingProvider();
   if (provider.name === "sumit") {
     const mine = await myBilling(ctx);
     if (mine.provider === "sumit" && mine.status === "canceled" && mine.currentPeriodEnd && Date.parse(mine.currentPeriodEnd) > Date.now()) throw fail("INVALID_TRANSITION", "המנוי בוטל אבל עוד פעיל. חדשו אותו קודם, ואז אפשר לשנות חבילה.");
     if (mine.provider === "sumit" && mine.status === "active" && planId !== mine.planId) return changed(ctx, planId);
-    const { data: user } = await ctx.supabase.auth.getUser();
+    const { data: user } = await ctx.db.auth.getUser();
     return provider.createCheckout({ businessId: ctx.business.id, planId, returnUrl: "", customerEmail: user?.user?.email ?? undefined });
   }
   const links = await subscriptionLinks(ctx.business.id);

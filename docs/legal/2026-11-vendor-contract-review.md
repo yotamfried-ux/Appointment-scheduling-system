@@ -1,4 +1,7 @@
 # Vendor agreement review — evidence and open acceptance
+
+> **2026-12-22:** this document was written before the move to Google Cloud and is kept as a record. Where it says Supabase read Cloud SQL and Identity Platform; where it says Vercel read Cloud Run and Cloud Scheduler. Current facts: [INFRASTRUCTURE.md](../../INFRASTRUCTURE.md).
+
 Date: 2026-11-11. Status: PARTIAL. Do not mark vendor DPAs accepted without account evidence.
 
 | Vendor | Public agreement / account evidence | Remaining verification |

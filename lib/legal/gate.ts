@@ -1,6 +1,6 @@
 import "server-only";
 import { headers } from "next/headers";
-import type { SupabaseClient } from "@/lib/db-stub";
+import type { DbClient } from "@/lib/db/types";
 import { ACCEPTED_DOCS, LEGAL, type AcceptedDoc } from "@/lib/legal/config";
 import { isProductionLike } from "@/lib/env";
 
@@ -20,8 +20,8 @@ export async function legalGateActive(): Promise<boolean> {
 }
 
 /** Documents whose CURRENT version this user has not accepted. A newer version means accepting again; older acceptances are kept as history. */
-export async function missingAcceptances(supabase: SupabaseClient): Promise<AcceptedDoc[]> {
-  const { data } = await supabase.from("legal_acceptances").select("doc, version");
+export async function missingAcceptances(db: DbClient): Promise<AcceptedDoc[]> {
+  const { data } = await db.from("legal_acceptances").select("doc, version");
   const have = new Set((data ?? []).map((r) => `${r.doc}:${r.version}`));
   return ACCEPTED_DOCS.filter((d) => !have.has(`${d}:${LEGAL[d].version}`));
 }
@@ -30,7 +30,7 @@ export async function missingAcceptances(supabase: SupabaseClient): Promise<Acce
  * CMP-03 on the owner API and the server actions, not only on the pages (Strix VULN-0007): true when the gate is off or every current document is accepted.
  * Callers run it next to the read they make anyway, so it costs no extra wait.
  */
-export async function legalAccepted(supabase: SupabaseClient): Promise<boolean> {
+export async function legalAccepted(db: DbClient): Promise<boolean> {
   if (!(await legalGateActive())) return true;
-  return (await missingAcceptances(supabase)).length === 0;
+  return (await missingAcceptances(db)).length === 0;
 }

@@ -4,7 +4,7 @@ import { admin, firstDayWithSlots, loginAs, makeBusiness, publicBook } from "./h
 
 // UX audit capture (not a regression test): writes full-page screenshots of every main screen to $UX_SHOTS/<label>/.
 // Run:  UX_SHOTS=/path/dir UX_LABEL=before npx playwright test ux-capture
-test.skip(!process.env.UX_SHOTS || !process.env.E2E_REAL_SUPABASE, "set UX_SHOTS and start the local stack");
+test.skip(!process.env.UX_SHOTS, "set UX_SHOTS and start the local stack");
 test.setTimeout(180_000);
 
 async function shot(page: Page, name: string) {

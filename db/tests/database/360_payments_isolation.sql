@@ -1,5 +1,5 @@
 -- Stage 17 on plain PostgreSQL (PAY-08, BIL-13): isolation and privileges of the money tables. Raises on any mismatch and leaves nothing behind.
--- Run: psql "$ADMIN_URL" -v ON_ERROR_STOP=1 -f supabase/tests/database/360_payments_isolation.sql
+-- Run: psql "$ADMIN_URL" -v ON_ERROR_STOP=1 -f db/tests/database/360_payments_isolation.sql
 begin;
 do $$
 declare t text; n int; ok boolean;

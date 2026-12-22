@@ -1,24 +1,15 @@
-import { createNotMigratedClient as createClient } from "@/lib/db-stub";
 import { expect, test, type Page } from "@playwright/test";
-import { extractLink, waitForMail } from "./helpers/mail";
+import { findUser, newAccount, skipTutorial, clientFor, visitorClient } from "./helpers/identity";
 
-// Stage 2 against a REAL local Supabase: onboarding persists a tenant, and tenants cannot reach each other.
+// Stage 2 against a real PostgreSQL: onboarding persists a tenant, and tenants cannot reach each other.
 // Scenarios: ACC-01, ACC-04, ACC-06, SEC-01, SEC-02. Skipped (and reported) when the stack is not running.
-test.skip(!process.env.E2E_REAL_SUPABASE, "needs local Supabase: `npm run db:start && source scripts/local-env.sh`");
 
-const PASSWORD = "Correct-Horse-Battery-9";
 const unique = (p: string) => `${p}+${Date.now()}${Math.floor(Math.random() * 1e4)}@example.com`;
-const URL_ = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-const KEY = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!;
 
 async function signUpVerified(page: Page, email: string) {
-  await page.goto("/auth/sign-up");
-  await page.getByLabel("אימייל").fill(email);
-  await page.getByLabel("סיסמה", { exact: true }).fill(PASSWORD);
-  await page.getByLabel("אימות סיסמה").fill(PASSWORD);
-  await page.getByRole("button", { name: "יצירת חשבון" }).click();
-  await expect(page).toHaveURL(/\/auth\/sign-up-success/);
-  await page.goto(extractLink((await waitForMail(email)).html, "/auth/confirm"));
+  await skipTutorial(page);
+  await newAccount(page.context(), email);
+  await page.goto("/onboarding");
   await expect(page).toHaveURL(/\/onboarding/);
 }
 
@@ -31,14 +22,6 @@ async function completeOnboarding(page: Page, name: string, kind = "barber", slu
   await page.getByTestId("continue").click();
   await page.getByTestId("continue").click();
   await expect(page.getByTestId("done-title")).toBeVisible();
-}
-
-/** A browser-less client signed in as the user: this is exactly what an attacker holding that user's JWT can do. */
-async function clientFor(email: string) {
-  const c = createClient(URL_, KEY, { auth: { persistSession: false } });
-  const { error } = await c.auth.signInWithPassword({ email, password: PASSWORD });
-  expect(error).toBeNull();
-  return c;
 }
 
 test.describe("onboarding persists a tenant (ACC-01, ACC-04, ACC-06)", () => {
@@ -134,7 +117,7 @@ test.describe("tenant isolation with real JWTs (SEC-01, SEC-02)", () => {
     expect((await b.from("businesses").update({ kind: "clinic" }).eq("id", own)).error?.code).toBe("42501");
 
     // joining another tenant, tenant_id spoofing, outbox/jobs access
-    expect((await b.from("business_members").insert({ business_id: aId, user_id: (await b.auth.getUser()).data.user!.id, role: "owner" })).error?.code).toBe("42501");
+    expect((await b.from("business_members").insert({ business_id: aId, user_id: (await findUser(emailB)).id, role: "owner" })).error?.code).toBe("42501");
     expect((await b.from("domain_events").select("*")).error?.code).toBe("42501");
     expect((await b.from("job_runs").select("*")).error?.code).toBe("42501");
     expect((await b.rpc("change_business_slug", { p_business: aId, p_new_slug: "stolen-slug" })).error?.code).toBe("42501");
@@ -142,9 +125,9 @@ test.describe("tenant isolation with real JWTs (SEC-01, SEC-02)", () => {
     expect((await b.schema("private" as never).rpc("is_member" as never, {} as never)).error).not.toBeNull(); // schema is not exposed
 
     // anonymous callers get nothing
-    const anon = createClient(URL_, KEY, { auth: { persistSession: false } });
-    expect((await anon.from("businesses").select("*")).error?.code).toBe("42501");
-    expect((await anon.rpc("create_business", { p_name: "אנונימי", p_kind: "other", p_phone: null, p_slug: "anon-biz", p_services: [{ name: "שירות", durationMinutes: 30, priceNis: 80 }], p_hours: [] })).error?.code).toBe("42501");
+    const anon = visitorClient();
+    expect((await anon.from("businesses").select("*")).data ?? []).toEqual([]);
+    expect((await anon.rpc("create_business", { p_name: "אנונימי", p_kind: "other", p_phone: null, p_slug: "anon-biz", p_services: [{ name: "שירות", durationMinutes: 30, priceNis: 80 }], p_hours: [] })).error?.code).toBe("28000");
 
     // A still owns and sees exactly their own data
     expect((await a.from("businesses").select("id")).data).toEqual([{ id: aId }]);

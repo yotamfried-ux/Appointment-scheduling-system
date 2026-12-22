@@ -21,9 +21,9 @@ function mapError(e: { code?: string; message?: string }) {
 }
 
 export async function openTicket(ctx: OwnerCtx, body: z.infer<typeof SupportTicketBody>, agent: SupportAgent = ruleAgent): Promise<SupportTicket> {
-  const { data: conn } = await ctx.supabase.from("payment_connections").select("provider").eq("business_id", ctx.business.id).maybeSingle();
+  const { data: conn } = await ctx.db.from("payment_connections").select("provider").eq("business_id", ctx.business.id).maybeSingle();
   const context = { ...body.context, provider: (conn as { provider?: string } | null)?.provider ?? "none" };
-  const { data, error } = await ctx.supabase.rpc("support_ticket", { p_business: ctx.business.id, p_kind: body.kind, p_message: body.message, p_context: context });
+  const { data, error } = await ctx.db.rpc("support_ticket", { p_business: ctx.business.id, p_kind: body.kind, p_message: body.message, p_context: context });
   if (error) throw mapError(error);
   const id = data as string;
   if (body.kind === "bug" || body.kind === "support") return answer(id, agent);
@@ -40,13 +40,13 @@ async function answer(id: string, agent: SupportAgent): Promise<SupportTicket> {
 }
 
 export async function replyTicket(ctx: OwnerCtx, id: string, body: z.infer<typeof SupportReplyBody>, agent: SupportAgent = ruleAgent): Promise<SupportTicket> {
-  const { error } = await ctx.supabase.rpc("support_reply", { p_ticket: id, p_action: body.action, p_message: body.message ?? null });
+  const { error } = await ctx.db.rpc("support_reply", { p_ticket: id, p_action: body.action, p_message: body.message ?? null });
   if (error) throw mapError(error);
   return body.action === "message" ? answer(id, agent) : load(id);
 }
 
 export async function myTickets(ctx: OwnerCtx): Promise<SupportTicket[]> {
-  const { data } = await ctx.supabase.from("support_tickets").select("id").eq("business_id", ctx.business.id).order("created_at", { ascending: false }).limit(5);
+  const { data } = await ctx.db.from("support_tickets").select("id").eq("business_id", ctx.business.id).order("created_at", { ascending: false }).limit(5);
   return Promise.all(((data ?? []) as { id: string }[]).map((t) => load(t.id)));
 }
 

@@ -41,16 +41,16 @@
     },
     {
       "layer": "CI/CD",
-      "name": "Google Cloud Build + GitHub Actions",
-      "resource": "cloudbuild.yaml, .github/workflows/ci.yml",
-      "status": "ACTIVE"
+      "name": "GitHub Actions",
+      "resource": ".github/workflows/deploy.yml, ci.yml; cloudbuild.yaml is the emergency path",
+      "status": "CONFIGURED_NOT_RUN"
     }
   ],
   "retired_providers": [
     {
       "name": "Supabase",
       "status": "RETIRED",
-      "note": "appointment-system-frankfurt migrated to Cloud SQL tori_db (29/29 tables). Historical supabase/migrations/*.sql retained as PostgreSQL schema source."
+      "note": "appointment-system-frankfurt migrated to Cloud SQL tori_db (29/29 tables). Migrations moved to db/migrations (2026-12-22)."
     },
     {
       "name": "Vercel",
@@ -81,7 +81,7 @@
   ],
   "unresolved_questions": [
     "Custom domain cutover (turim.d2ryf.com) and removal of transitional SUPABASE_* env vars.",
-    "Stage 17 migrations 20261222000000, 20261222010000 and 20261222020000 must be applied before the new revision is deployed.",
+    "Stage 17 migrations 20261222000000, 20261222010000 and 20261222020000 are applied by the first run of deploy.yml.",
     "Existence of the Cloud Scheduler jobs (docs/runbooks/jobs.md), including payments, is not verified from the repository."
   ],
   "optional_env_vars": [

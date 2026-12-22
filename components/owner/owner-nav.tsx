@@ -2,7 +2,7 @@ import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { HelpCenter } from "@/components/help/help-center";
 import { cn } from "@/lib/utils";
-import { createClient } from "@/lib/supabase/server";
+import { createClient } from "@/lib/db/server";
 import { isPlatformAdmin } from "@/modules/admin/service";
 
 export type OwnerSection = "calendar" | "customers" | "reports" | "settings" | "admin";
@@ -16,8 +16,8 @@ const ITEMS: { id: OwnerSection; href: string; key: "calendar" | "customers" | "
 /** Primary navigation of the signed-in area: the calendar, customers, reports and platform admin if authorized. */
 export async function OwnerNav({ current }: { current: OwnerSection }) {
   const t = await getTranslations("owner.nav");
-  const supabase = await createClient();
-  const isAdmin = await isPlatformAdmin(supabase).catch(() => false);
+  const db = await createClient();
+  const isAdmin = await isPlatformAdmin(db).catch(() => false);
 
   return (
     <nav aria-label={t("group")} className="border-b bg-card/40">

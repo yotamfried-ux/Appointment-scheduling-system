@@ -8,7 +8,7 @@ import {
   type VerifiedSession,
 } from "@/lib/auth/firebase-session";
 import { findAppUserById, syncAppUser } from "@/lib/auth/sync-user";
-import type { SupabaseClient } from "@/lib/db-stub";
+import type { DbClient } from "@/lib/db/types";
 
 export interface TotpFactorSummary {
   id: string;
@@ -45,7 +45,7 @@ function mapAdminError(err: unknown): { message: string; code?: string } {
  */
 export function createFirebaseAuthAdapter(
   resolveSession: () => Promise<VerifiedSession | null>,
-): SupabaseClient["auth"] {
+): DbClient["auth"] {
   const getLiveUserRecord = async (session: VerifiedSession): Promise<UserRecord | null> => {
     try {
       const record = await getTenantAuth().getUser(session.firebaseUid);
@@ -130,18 +130,11 @@ export function createFirebaseAuthAdapter(
       error: { message: "Email verification is handled by Firebase Auth action links.", code: "client_flow_required" },
     }),
 
-    resetPasswordForEmail: async (email: string, options?: { redirectTo?: string }) => {
-      try {
-        const tenantAuth = getTenantAuth();
-        await tenantAuth.generatePasswordResetLink(
-          email,
-          options?.redirectTo ? { url: options.redirectTo } : undefined,
-        );
-        return { data: {}, error: null };
-      } catch (err) {
-        return { data: null, error: mapAdminError(err) };
-      }
-    },
+    // The admin SDK only produces links; it never sends mail. Mail goes out from the browser SDK or modules/notifications/auth-mail.ts.
+    resetPasswordForEmail: async () => ({
+      data: null,
+      error: { message: "Password reset mail is sent by the Firebase client SDK.", code: "client_flow_required" },
+    }),
 
     updateUser: async (attrs: { password?: string; email?: string }) => {
       const session = await resolveSession();
@@ -176,14 +169,10 @@ export function createFirebaseAuthAdapter(
       return { data: { session: { user: { id: session.appUserId, email: session.email ?? undefined } } }, error: null };
     },
 
-    resend: async ({ email }: { email: string }) => {
-      try {
-        await getTenantAuth().generateEmailVerificationLink(email);
-        return { data: {}, error: null };
-      } catch (err) {
-        return { data: null, error: mapAdminError(err) };
-      }
-    },
+    resend: async () => ({
+      data: null,
+      error: { message: "Verification mail is sent by resendConfirmationAction.", code: "client_flow_required" },
+    }),
 
     mfa: {
       listFactors: async () => {

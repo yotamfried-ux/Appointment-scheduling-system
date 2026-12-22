@@ -3,7 +3,6 @@ import { expect, test, type Page } from "@playwright/test";
 import { admin, loginAs, makeBusiness, rand } from "./helpers/business";
 
 // The owner picks a short booking link in her settings: a free name works and the old link keeps leading to the business; a taken name, a reserved one and a malformed one are refused.
-test.skip(!process.env.E2E_REAL_SUPABASE, "needs local Supabase: `npm run db:start && source scripts/local-env.sh`");
 const axe = (page: Page) => new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
 
 test("the owner shortens the booking link; the old link still works; taken, reserved and malformed names are refused", async ({ page }) => {

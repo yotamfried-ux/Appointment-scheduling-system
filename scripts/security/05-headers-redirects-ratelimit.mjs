@@ -15,9 +15,9 @@ for (const p of ["/", "/book/scan-owner-b", "/auth/login", "/api/health"]) {
 const ph = await req("/"); console.log("INFO HSTS:", ph.h.get("strict-transport-security"), " permissions-policy:", ph.h.get("permissions-policy"));
 const csp = ph.h.get("content-security-policy") ?? ""; check("CSP has no unsafe-eval", !/unsafe-eval/.test(csp), csp.slice(0,200)); check("CSP script-src uses nonce, no unsafe-inline", /script-src[^;]*'nonce-/.test(csp) && !/script-src[^;]*'unsafe-inline'/.test(csp));
 // robots/sitemap/dotfiles/source maps
-for (const p of ["/.env","/.git/config","/package.json","/_next/static/../../.env","/next.config.ts","/supabase/config.toml","/strix-credentials.txt"]) { const r = await req(p); check(`${p} not served`, r.s === 404 || r.s === 308 || r.s === 307, `status ${r.s}`); }
+for (const p of ["/.env","/.git/config","/package.json","/_next/static/../../.env","/next.config.ts","/db/migrations/","/cloudbuild.yaml","/strix-credentials.txt"]) { const r = await req(p); check(`${p} not served`, r.s === 404 || r.s === 308 || r.s === 307, `status ${r.s}`); }
 const home = await req("/"); const chunks = [...home.t.matchAll(/\/_next\/static\/[^"']+\.js/g)].map(m=>m[0]).slice(0,40);
-let leak = []; for (const c of chunks) { const r = await req(c); if (/sb_secret_|service_role|SUPABASE_SECRET|BOOKING_TOKEN_SECRET|CRON_SECRET|RESEND_WEBHOOK_SECRET/.test(r.t)) leak.push(c); const m = await req(c + ".map"); if (m.s === 200 && m.t.startsWith("{")) leak.push("sourcemap:" + c); }
+let leak = []; for (const c of chunks) { const r = await req(c); if (/postgres(ql)?:\/\/|SERVICE_DATABASE_URL|PAYMENTS_ENCRYPTION_KEY|BOOKING_TOKEN_SECRET|CRON_SECRET|RESEND_WEBHOOK_SECRET/.test(r.t)) leak.push(c); const m = await req(c + ".map"); if (m.s === 200 && m.t.startsWith("{")) leak.push("sourcemap:" + c); }
 check("no secrets/sourcemaps in public JS chunks", leak.length === 0, leak.join(","));
 // open redirect / next param
 for (const n of ["//evil.example","https://evil.example","/\\evil.example","javascript:alert(1)","/%09/evil.example"]) { const r = await req(`/auth/confirm?token_hash=x&type=email&next=${encodeURIComponent(n)}`); const loc = r.h.get("location") ?? ""; check(`/auth/confirm next=${n} not redirecting offsite`, !/evil\.example/.test(loc) && !loc.startsWith("javascript"), `status ${r.s} loc ${loc}`); }

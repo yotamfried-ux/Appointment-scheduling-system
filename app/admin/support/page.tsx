@@ -6,7 +6,7 @@ import { OwnerNav } from "@/components/owner/owner-nav";
 import { PageHeader } from "@/components/patterns/page-header";
 import { Button } from "@/components/ui/button";
 import { requireUser } from "@/lib/auth/session";
-import { createClient } from "@/lib/supabase/server";
+import { createClient } from "@/lib/db/server";
 import { isPlatformAdmin } from "@/modules/admin/service";
 import type { SupportTicket } from "@/modules/support/schema";
 
@@ -31,9 +31,9 @@ async function close(form: FormData) {
 /** The owner portal of spec §8.2: every report with its whole story, and the ideas side by side for the roadmap. */
 export default async function SupportPortal() {
   const { claims } = await requireUser();
-  const supabase = await createClient();
-  if (!(await isPlatformAdmin(supabase).catch(() => false))) notFound();
-  const { data, error } = await supabase.rpc("admin_support_tickets", {});
+  const db = await createClient();
+  if (!(await isPlatformAdmin(db).catch(() => false))) notFound();
+  const { data, error } = await db.rpc("admin_support_tickets", {});
   if (error) throw new Error("tickets unavailable");
   const all = (data ?? []) as SupportTicket[];
   const waiting = all.filter((t) => t.status === "handed_off");

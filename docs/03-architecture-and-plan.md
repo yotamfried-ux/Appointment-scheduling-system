@@ -1,5 +1,7 @@
 # ארכיטקטורה ותוכנית עבודה — בנייה מחדש
 
+> **2026-12-22:** this document was written before the move to Google Cloud and is kept as a record. Where it says Supabase read Cloud SQL and Identity Platform; where it says Vercel read Cloud Run and Cloud Scheduler. Current facts: [INFRASTRUCTURE.md](../INFRASTRUCTURE.md).
+
 > סטטוס: **טיוטת תכנון להחלטה.** לא נכתב קוד מוצר. סעיף 9 מרכז את ההחלטות שנדרשות ממך.
 
 > עדכון: קטלוג התרחישים ([מסמך 04](04-scenarios-catalog.md)) הוסיף דרישות לארכיטקטורה — ראו שם סעיף 6 (outbox, מכונת מצבים עם audit, snapshot לשירות, slot holds, Clock port, Idempotency-Key, schema-lint ל-RLS).

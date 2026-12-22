@@ -24,14 +24,14 @@ vi.mock("next-intl/server", () => ({
 
 // Mock dependencies
 const mockGetClaims = vi.fn();
-const mockSupabase = {
+const mockDb = {
   auth: {
     getClaims: mockGetClaims,
   },
 };
 
-vi.mock("@/lib/supabase/server", () => ({
-  createClient: vi.fn(async () => mockSupabase),
+vi.mock("@/lib/db/server", () => ({
+  createClient: vi.fn(async () => mockDb),
 }));
 
 const mockCheckSession = vi.fn();

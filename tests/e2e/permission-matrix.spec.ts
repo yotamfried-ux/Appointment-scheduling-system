@@ -7,7 +7,7 @@ import { ACCEPTED } from "./helpers/terms";
 // docs/05 §12.4 — the authorization matrix, run against every owner/admin route on the real stack: anonymous · owner A · staff of A · owner B (another tenant) ·
 // a member who was removed (valid session, no business). A route that is not in this table fails the build, so a new endpoint cannot ship without being classified.
 type Actor = "anonymous" | "owner" | "staff" | "foreign" | "removed";
-const ORIGIN = "http://127.0.0.1:3100";
+const ORIGIN = "http://localhost:3100";
 
 interface Ctx {
   a: TestBusiness;
@@ -78,6 +78,25 @@ const ROUTES: Route[] = [
   { file: "admin/business/brand-review/route.ts", method: "POST", url: () => "/api/admin/business/brand-review", body: (c) => ({ businessId: c.a.id, reason: "בדיקת מטריצת הרשאות" }), admin: true, ok: [403], foreignSelf: [403] },
 ];
 
+/** Payments, packages, subscription and support (stage 17). Ids always belong to business A; the owner's answer depends on the state of the business, so for them the point is "let in". */
+interface MoneyIds { payment: string; pkg: string; ticket: string; appt: string; cust: string }
+const MONEY: { file: string; method: "GET" | "POST" | "PUT" | "DELETE"; url: (i: MoneyIds) => string; body?: (i: MoneyIds) => unknown; admin?: boolean; byId?: boolean; private?: boolean }[] = [
+  { file: "owner/payments/route.ts", method: "POST", url: () => "/api/owner/payments", body: (i) => ({ appointmentId: i.appt, method: "cash", amountNis: 50 }), byId: true },
+  { file: "owner/payments/[id]/mark/route.ts", method: "POST", url: (i) => `/api/owner/payments/${i.payment}/mark`, body: () => ({ paid: true }), byId: true },
+  { file: "owner/payments/[id]/document/route.ts", method: "POST", url: (i) => `/api/owner/payments/${i.payment}/document`, byId: true },
+  { file: "owner/customers/[id]/packages/route.ts", method: "POST", url: (i) => `/api/owner/customers/${i.cust}/packages`, body: () => ({ name: "כרטיסייה", uses: 5, priceNis: 100, method: "cash" }), admin: true, byId: true },
+  { file: "owner/packages/punch/route.ts", method: "POST", url: () => "/api/owner/packages/punch", body: (i) => ({ packageId: i.pkg, appointmentId: i.appt }), byId: true },
+  { file: "owner/support/[id]/route.ts", method: "POST", url: (i) => `/api/owner/support/${i.ticket}`, body: () => ({ action: "message", message: "עוד פרט אחד" }), byId: true, private: true },
+  { file: "owner/support/route.ts", method: "GET", url: () => "/api/owner/support" },
+  { file: "owner/support/route.ts", method: "POST", url: () => "/api/owner/support", body: () => ({ kind: "feedback", message: "בדיקת הרשאות" }) },
+  { file: "owner/payments/connection/route.ts", method: "PUT", url: () => "/api/owner/payments/connection", body: () => ({ provider: "link", url: "https://pay.example.com/x" }), admin: true },
+  { file: "owner/payments/connection/options/route.ts", method: "PUT", url: () => "/api/owner/payments/connection/options", body: () => ({ sendLink: false, deposit: false, depositNis: 50, autoDocument: false }), admin: true },
+  { file: "owner/payments/connection/test/route.ts", method: "POST", url: () => "/api/owner/payments/connection/test", admin: true },
+  { file: "owner/payments/connection/route.ts", method: "DELETE", url: () => "/api/owner/payments/connection", admin: true },
+  { file: "owner/billing/confirm/route.ts", method: "POST", url: () => "/api/owner/billing/confirm", body: () => ({ charge: "00000000-0000-4000-8000-000000000001" }), admin: true },
+  { file: "owner/billing/renewal/route.ts", method: "POST", url: () => "/api/owner/billing/renewal", body: () => ({ renew: false }), admin: true },
+];
+
 /** Routes that are intentionally not session-authenticated, each with its own mechanism and its own test below. */
 const OTHER: Record<string, string> = {
   "health/route.ts": "public liveness",
@@ -90,6 +109,13 @@ const OTHER: Record<string, string> = {
   "jobs/monitor/route.ts": "monitoring secret / cron secret",
   "webhooks/billing/[provider]/route.ts": "signed payload",
   "webhooks/resend/route.ts": "signed payload",
+  "webhooks/payments/[token]/route.ts": "unguessable per-business address; the provider is asked before anything changes",
+  "webhooks/payments/[token]/document/route.ts": "unguessable per-business address; the provider is asked before anything changes",
+  "pay/[token]/open/route.ts": "unguessable payment token",
+  "pay/[token]/verify/route.ts": "unguessable payment token",
+  "auth/session/route.ts": "a Firebase ID token, checked with Firebase",
+  "auth/logout/route.ts": "ends the caller's own session only",
+  "jobs/payments/route.ts": "cron secret",
   "public/[slug]/availability/route.ts": "capability: published business",
   "public/[slug]/bookings/route.ts": "capability: published business",
   "public/[slug]/services/route.ts": "capability: published business",
@@ -108,7 +134,7 @@ function walk(dir: string, out: string[] = []) {
 
 test("coverage: every API route is classified here (a new endpoint without a row fails)", () => {
   const all = walk(join(process.cwd(), "app", "api")).map((p) => relative(join(process.cwd(), "app", "api"), p).split(sep).join("/"));
-  const known = new Set([...ROUTES.map((r) => r.file), ...Object.keys(OTHER)]);
+  const known = new Set([...ROUTES.map((r) => r.file), ...MONEY.map((r) => r.file), ...Object.keys(OTHER)]);
   const lab = all.filter((f) => f.startsWith("lab/")); // the design-lab API exists only outside production (labEnabled) and is covered by its own specs
   const unclassified = all.filter((f) => !known.has(f) && !f.startsWith("lab/"));
   expect(unclassified, "unclassified routes").toEqual([]);
@@ -215,6 +241,46 @@ test.describe("permission matrix (SEC-01, SEC-02, SEC-05, docs/05 §12.4)", () =
     expect(JSON.stringify(await (await who.foreign.request.get(`/api/owner/appointments?date=${f.date}`)).json())).not.toContain(appt.target);
     for (const k of Object.values(who)) await k.close();
   });
+});
+
+test("payments, packages, subscription and support: who may call what (SEC-01, PAY-01, BIL-04)", async ({ browser, request }) => {
+  test.setTimeout(120_000);
+  const a = await makeBusiness("barber");
+  const b = await makeBusiness("barber");
+  const f = await firstDayWithSlots(request, a);
+  const appt = (await publicBook(request, a, f.date, f.times[0], 1)).id;
+  const cust = sql(`select customer_id from public.appointments where id='${appt}'`);
+  const one = (q: string) => sql(q).split("\n")[0];
+  const pkg = one(`insert into public.customer_packages (business_id, customer_id, name, total_uses, price_cents, active) values ('${a.id}','${cust}','קיימת',3,100,true) returning id`);
+  const ownerId = one(`select id from public.app_users where email='${a.ownerEmail}'`);
+  const payment = one(`insert into public.appointment_payments (business_id, appointment_id, kind, method, amount_cents, description) values ('${a.id}','${appt}','balance','cash',100,'בדיקה') returning id`);
+  const ticket = one(`insert into public.support_tickets (business_id, user_id, kind, message) values ('${a.id}','${ownerId}','feedback','הודעה פרטית') returning id`);
+  const ids: MoneyIds = { payment, pkg, ticket, appt, cust };
+  const staffUser = await signedInOwner("money-staff");
+  const removedUser = await signedInOwner("money-removed");
+  sql(`insert into public.business_members (business_id, user_id, role) values ('${a.id}','${staffUser.userId}','staff')`);
+  const who = { owner: await actor(browser, a.ownerEmail), staff: await actor(browser, staffUser.email), foreign: await actor(browser, b.ownerEmail), removed: await actor(browser, removedUser.email) };
+  const state = () => sql(`select (select status from public.appointment_payments where id='${payment}') || (select count(*) from public.appointment_payments where business_id='${a.id}') || (select used from public.customer_packages where id='${pkg}') || (select count(*) from public.customer_packages where business_id='${a.id}') || (select count(*) from public.support_messages where ticket_id='${ticket}') || (select count(*) from public.payment_connections where business_id='${a.id}')`);
+  const failures: string[] = [];
+  const send = (ctx: APIRequestContext, r: (typeof MONEY)[number], origin: string | null = ORIGIN) =>
+    ctx.fetch(r.url(ids), { method: r.method, ...(r.method === "GET" ? {} : { data: r.body?.(ids) ?? {} }), headers: { "x-forwarded-for": fakeIp(), ...(origin && r.method !== "GET" ? { origin } : {}) } });
+  const check = async (label: string, res: Promise<{ status(): number }>, ok: (s: number) => boolean) => { const s = (await res).status(); if (!ok(s)) failures.push(`${label}: got ${s}`); };
+
+  const before = state();
+  for (const r of MONEY) {
+    const name = `${r.method} ${r.file}`;
+    await check(`${name} · anonymous`, send(request, r), (s) => s === 401);
+    await check(`${name} · signed in without a business`, send(who.removed.request, r), (s) => s === 403);
+    if (r.byId) await check(`${name} · other tenant`, send(who.foreign.request, r), (s) => s === 403 || s === 404);
+    if (r.admin) await check(`${name} · staff`, send(who.staff.request, r), (s) => s === 403);
+    if (r.private) await check(`${name} · staff reading the owner's own ticket`, send(who.staff.request, r), (s) => s === 404);
+    if (r.method !== "GET") for (const bad of [null, "https://evil.example"]) await check(`${name} · owner, origin ${bad}`, send(who.owner.request, r, bad), (s) => s === 403);
+  }
+  expect(state(), "nothing of business A changed by any refused call").toBe(before);
+  for (const r of MONEY) await check(`${r.method} ${r.file} · owner`, send(who.owner.request, r), (s) => s < 500 && s !== 401 && s !== 403 && (s !== 404 || r.file.includes("confirm")));
+  expect(failures, failures.join("\n")).toEqual([]);
+  expect(state(), "the owner's own calls did act").not.toBe(before);
+  for (const k of Object.values(who)) await k.close();
 });
 
 test.describe("routes that are not session-authenticated", () => {

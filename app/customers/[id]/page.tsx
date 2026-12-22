@@ -46,8 +46,8 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
   const [packages, connection, { data: pol }, { data: crow }] = await Promise.all([
     customerPackages(ctx, c.id),
     loadConnection(ctx),
-    ctx.supabase.from("businesses").select("no_show_policy, no_show_threshold").eq("id", ctx.business.id).single(),
-    ctx.supabase.from("customers").select("policy_override").eq("id", c.id).single(),
+    ctx.db.from("businesses").select("no_show_policy, no_show_threshold").eq("id", ctx.business.id).single(),
+    ctx.db.from("customers").select("policy_override").eq("id", c.id).single(),
   ]);
   const policy = (pol?.no_show_policy ?? "off") as "off" | "warn" | "require_approval" | "block";
   const flagged = policy !== "off" && d.stats.noShows60d >= (pol?.no_show_threshold ?? 3);

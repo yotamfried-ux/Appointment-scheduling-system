@@ -10,7 +10,7 @@ import { drain, rows, runOutbox } from "./helpers/outbox";
 // 4. Repeated outbox runs remain strictly idempotent (no duplicate sends)
 test.describe("business registration and admin notification outbox", () => {
   test("registering a new business records analytics and delivers admin notification via outbox", async ({ request }) => {
-    const supabase = admin();
+    const db = admin();
     const kind = "barber";
 
     // 1. Create a business (triggers create_business RPC, enqueue_event, and trg_businesses_analytics)
@@ -19,7 +19,7 @@ test.describe("business registration and admin notification outbox", () => {
     expect(b.slug).toMatch(/^e2e-barber-/);
 
     // 2. Verify analytics event was automatically recorded in public.analytics_events
-    const { data: analyticsEvents, error: analyticsError } = await supabase
+    const { data: analyticsEvents, error: analyticsError } = await db
       .from("analytics_events")
       .select("id, event_type, business_id, dedupe_key, meta, source")
       .eq("business_id", b.id)

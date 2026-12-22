@@ -1,5 +1,7 @@
 # Project 8 ("EasyLife") — סיכום מערכת ופיצ'רים
 
+> **2026-12-22:** this document was written before the move to Google Cloud and is kept as a record. Where it says Supabase read Cloud SQL and Identity Platform; where it says Vercel read Cloud Run and Cloud Scheduler. Current facts: [INFRASTRUCTURE.md](../INFRASTRUCTURE.md).
+
 > מקור: `yotamfried-ux/project-8` (main + ענף `claude/project-8-supabase-migration-ql0uvx`, שם נמצאים מסמכי ה-audit וה-migration).
 > מטרת המסמך: מפת אמת של מה שקיים היום, כבסיס לבנייה מחדש בריפו הזה.
 

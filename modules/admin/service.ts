@@ -1,13 +1,13 @@
 import "server-only";
-import type { SupabaseClient } from "@/lib/db-stub";
+import type { DbClient } from "@/lib/db/types";
 import type { AdminBusiness, AdminSystemError, DashboardMetrics } from "./types";
 
 /**
  * Checks whether the current authenticated user is a verified platform administrator.
  * Validates against public.platform_admins via the secure server-side RPC.
  */
-export async function isPlatformAdmin(supabase: SupabaseClient): Promise<boolean> {
-  const { data, error } = await supabase.rpc("is_platform_admin");
+export async function isPlatformAdmin(db: DbClient): Promise<boolean> {
+  const { data, error } = await db.rpc("is_platform_admin");
   if (error || !data) return false;
   return Boolean(data);
 }
@@ -16,10 +16,10 @@ export async function isPlatformAdmin(supabase: SupabaseClient): Promise<boolean
  * Retrieves aggregate platform metrics for the admin dashboard.
  */
 export async function getDashboardMetrics(
-  supabase: SupabaseClient,
+  db: DbClient,
   opts: { from?: string; to?: string } = {}
 ): Promise<DashboardMetrics> {
-  const { data, error } = await supabase.rpc("admin_dashboard_metrics", {
+  const { data, error } = await db.rpc("admin_dashboard_metrics", {
     p_from: opts.from ?? null,
     p_to: opts.to ?? null,
   });
@@ -33,7 +33,7 @@ export async function getDashboardMetrics(
  * Retrieves business directory items with usage and health aggregates (zero customer PII).
  */
 export async function listBusinesses(
-  supabase: SupabaseClient,
+  db: DbClient,
   opts: {
     search?: string;
     status?: string;
@@ -43,7 +43,7 @@ export async function listBusinesses(
     offset?: number;
   } = {}
 ): Promise<AdminBusiness[]> {
-  const { data, error } = await supabase.rpc("admin_list_businesses", {
+  const { data, error } = await db.rpc("admin_list_businesses", {
     p_search: opts.search?.trim() || null,
     p_status: opts.status?.trim() || null,
     p_from: opts.from ?? null,
@@ -78,10 +78,10 @@ export async function listBusinesses(
  * Retrieves recent operational system errors for the admin dashboard.
  */
 export async function getSystemErrors(
-  supabase: SupabaseClient,
+  db: DbClient,
   limit: number = 50
 ): Promise<AdminSystemError[]> {
-  const { data, error } = await supabase.rpc("admin_system_errors", {
+  const { data, error } = await db.rpc("admin_system_errors", {
     p_limit: limit,
   });
   if (error) {

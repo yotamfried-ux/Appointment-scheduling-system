@@ -21,7 +21,7 @@ async function time(request: APIRequestContext, path: string): Promise<{ ms: num
   return out;
 }
 
-test("how fast are the main pages and calls", async ({ request, page }, info) => {
+test("how fast are the main pages and calls", { tag: "@speed" }, async ({ request, page }, info) => {
   const rows: { name: string; ms: number; max: number; budget: number; status: number; server: string }[] = [];
   const measure = async (r: APIRequestContext, name: string, path: string, budgetOverFloor: number, floor: number) => {
     const xs = await time(r, path);

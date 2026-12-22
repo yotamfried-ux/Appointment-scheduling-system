@@ -4,7 +4,7 @@ import { login, req, check } from "./lib.mjs";
 const A = await login("owner-a");
 let r = await req("/api/owner/appointments", { cookie: A.cookie });
 check("session works before logout", r.s === 200, `status ${r.s}`);
-await A.db.auth.signOut();
+await req("/api/auth/logout", { method: "POST", cookie: A.cookie });
 r = await req("/api/owner/appointments", { cookie: A.cookie });
 check("the same cookie is refused after logout (owner API)", r.s === 401, `status ${r.s}`);
 r = await req("/dashboard", { cookie: A.cookie });

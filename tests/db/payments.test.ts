@@ -36,13 +36,13 @@ describe("connection (PAY-01, PAY-08)", () => {
     const [c] = await sql<{ ciphertext: string }>("select ciphertext from public.payment_credentials where business_id=$1", [a.businessId]);
     expect(c.ciphertext).toMatch(/^v1\./);
     expect(c.ciphertext).not.toContain("SECRET");
-    expect((await a.ctx.supabase.from("payment_credentials").select("ciphertext")).error).toBeTruthy();
-    expect((await a.ctx.supabase.from("payment_sessions").select("external_token")).error).toBeTruthy();
+    expect((await a.ctx.db.from("payment_credentials").select("ciphertext")).error).toBeTruthy();
+    expect((await a.ctx.db.from("payment_sessions").select("external_token")).error).toBeTruthy();
     expect(JSON.stringify(await p.loadConnection(a.ctx))).not.toMatch(/SECRET|v1\./);
   });
   it("another business sees nothing and changes nothing", async () => {
     const p = await pay();
-    expect(await p.loadConnection({ supabase: b.ctx.supabase, business: { id: a.businessId } })).toBeNull();
+    expect(await p.loadConnection({ db: b.ctx.db, business: { id: a.businessId } })).toBeNull();
     await expect(p.saveConnection({ ...b.ctx, business: a.ctx.business }, { provider: "link", url: "https://evil.example/x" })).rejects.toMatchObject({ code: "FORBIDDEN" });
     const appt = await appointment(a, dana, `${day(2)}T08:00:00Z`);
     await expect(p.requestPayment(b.ctx, { appointmentId: appt, method: "cash", amountNis: 1 })).rejects.toMatchObject({ code: "FORBIDDEN" });
@@ -100,7 +100,7 @@ describe("a payment by link (PAY-02, PAY-03)", () => {
       ["payment_context", { p_token: null, p_payment: randomUUID() }],
       ["payment_credentials_for", { p_business: a.businessId }],
       ["release_unpaid_deposits", { p_now: new Date().toISOString() }],
-    ] as const) expect((await a.ctx.supabase.rpc(fn, args)).error?.code).toBe("42501");
+    ] as const) expect((await a.ctx.db.rpc(fn, args)).error?.code).toBe("42501");
   });
 });
 
@@ -199,7 +199,7 @@ describe("packages (PAY-07)", () => {
     expect(r.filter((x) => x.status === "fulfilled")).toHaveLength(2);
     expect((await p.customerPackages(a.ctx, c))[0].used).toBe(2);
     const twin = await customer(a, "רוני כפול", "+972502223334");
-    expect((await a.ctx.supabase.rpc("merge_customers", { p_source_id: c, p_target_id: twin })).error).toBeNull();
+    expect((await a.ctx.db.rpc("merge_customers", { p_source_id: c, p_target_id: twin })).error).toBeNull();
     expect((await sql<{ customer_id: string }>("select customer_id from public.appointments where id=$1", [visits[0]]))[0].customer_id).toBe(twin);
     expect(await p.customerPackages(a.ctx, twin)).toHaveLength(1); // a merge must not throw prepaid visits away
     await expect(p.punchPackage(b.ctx, g.id, visits[0])).rejects.toMatchObject({ code: "FORBIDDEN" });
@@ -226,14 +226,14 @@ describe("automatic request after a visit (toggle 1)", () => {
 describe("support (SUP-01)", () => {
   it("three automatic answers at most, then a person; another business cannot read it", async () => {
     const s = await sys();
-    const { data: id, error } = await a.ctx.supabase.rpc("support_ticket", { p_business: a.businessId, p_kind: "bug", p_message: "המפתח לא עובד לי", p_context: { page: "/settings/payments" } });
+    const { data: id, error } = await a.ctx.db.rpc("support_ticket", { p_business: a.businessId, p_kind: "bug", p_message: "המפתח לא עובד לי", p_context: { page: "/settings/payments" } });
     expect(error).toBeNull();
     const auto = () => s.rpc<string>("support_auto_reply", { p_ticket: id, p_body: "נסו שוב", p_handoff: false });
     expect([await auto(), await auto(), await auto(), await auto()]).toEqual(["open", "open", "open", "handed_off"]);
-    expect((await a.ctx.supabase.from("support_messages").select("author").eq("ticket_id", id)).data).toHaveLength(4);
-    expect((await b.ctx.supabase.from("support_messages").select("author").eq("ticket_id", id)).data).toHaveLength(0);
-    expect((await b.ctx.supabase.rpc("support_reply", { p_ticket: id, p_action: "solved", p_message: null })).error?.code).toBe("42501");
-    expect((await a.ctx.supabase.rpc("admin_support_tickets", {})).error).toBeTruthy();
+    expect((await a.ctx.db.from("support_messages").select("author").eq("ticket_id", id)).data).toHaveLength(4);
+    expect((await b.ctx.db.from("support_messages").select("author").eq("ticket_id", id)).data).toHaveLength(0);
+    expect((await b.ctx.db.rpc("support_reply", { p_ticket: id, p_action: "solved", p_message: null })).error?.code).toBe("42501");
+    expect((await a.ctx.db.rpc("admin_support_tickets", {})).error).toBeTruthy();
   });
 });
 

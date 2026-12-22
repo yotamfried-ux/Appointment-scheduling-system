@@ -4,7 +4,6 @@ import { noOverflow } from "./helpers/sim";
 
 // SIM 1 · The owner's working pages use the width of a big screen (no wide empty gutters) and never scroll sideways on a phone.
 // Old behaviour: the pages were a narrow column (max-w-2xl .. 5xl) in the middle of a 1600px screen.
-test.skip(!process.env.E2E_REAL_SUPABASE, "needs local Supabase: `npm run db:start && source scripts/local-env.sh`");
 
 const PAGES = ["/dashboard", "/customers", "/reports"];
 

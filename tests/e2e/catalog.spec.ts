@@ -1,16 +1,12 @@
-import { createNotMigratedClient as createClient, type SupabaseClient } from "@/lib/db-stub";
 import { expect, test, type Page } from "@playwright/test";
-import { extractLink, waitForMail } from "./helpers/mail";
+import { newAccount, clientFor, visitorClient } from "./helpers/identity";
 import { slotsForDay } from "../../modules/availability/slots";
 import { rowsToExceptions, rowsToRules } from "../../modules/availability/schema";
 
-// Stage 3 against a REAL local Supabase: the catalog and weekly hours persist in real tables, edits go through RLS,
+// Stage 3 against a real PostgreSQL: the catalog and weekly hours persist in real tables, edits go through RLS,
 // the preview is computed by the real slot engine from the saved rules, and tenants cannot touch each other's data.
-test.skip(!process.env.E2E_REAL_SUPABASE, "needs local Supabase: `npm run db:start && source scripts/local-env.sh`");
 
 const PW = "Correct-Horse-Battery-9";
-const URL_ = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-const KEY = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!;
 const unique = (p: string) => `${p}+${Date.now()}${Math.floor(Math.random() * 1e4)}@example.com`;
 const TZ = "Asia/Jerusalem";
 const localDate = (offsetDays = 0) => {
@@ -19,12 +15,8 @@ const localDate = (offsetDays = 0) => {
 };
 
 async function signUpAndOnboard(page: Page, email: string, kind = "trainer", name = "בדיקת קטלוג") {
-  await page.goto("/auth/sign-up");
-  await page.getByLabel("אימייל").fill(email);
-  await page.getByLabel("סיסמה", { exact: true }).fill(PW);
-  await page.getByLabel("אימות סיסמה").fill(PW);
-  await page.getByRole("button", { name: "יצירת חשבון" }).click();
-  await page.goto(extractLink((await waitForMail(email)).html, "/auth/confirm"));
+  await newAccount(page.context(), email);
+  await page.goto("/onboarding");
   await page.getByLabel("שם העסק").fill(name);
   await page.getByLabel("טלפון ליצירת קשר").fill("050-1234567");
   await page.getByLabel("סוג העסק").selectOption(kind);
@@ -32,12 +24,6 @@ async function signUpAndOnboard(page: Page, email: string, kind = "trainer", nam
   await expect(page.getByTestId("done-title")).toBeVisible();
 }
 
-async function clientFor(email: string): Promise<SupabaseClient> {
-  const c = createClient(URL_, KEY, { auth: { persistSession: false } });
-  const { error } = await c.auth.signInWithPassword({ email, password: PW });
-  expect(error).toBeNull();
-  return c;
-}
 
 test.describe("catalog + weekly hours persist (CAT, AVL, ACC-01)", () => {
   test("onboarding writes real services, a default resource and the split-day windows", async ({ page }) => {
@@ -218,9 +204,11 @@ test.describe("tenant isolation on the catalog tables (SEC-01/02)", () => {
     expect((await b.rpc("audit_write", { p_business: aBiz, p_action: "forged" })).error).not.toBeNull();
     expect((await a.from("audit_log").select("action").eq("action", "forged")).data).toEqual([]);
 
-    const anon = createClient(URL_, KEY, { auth: { persistSession: false } });
+    const anon = visitorClient();
+    // an anonymous visitor on the application's database role: some tables are closed outright, the others show no row at all
+    const seen = async (t: string) => { const r = await anon.from(t).select("*"); return r.error ? r.error.code : r.data; };
     for (const table of ["services", "availability_rules", "availability_exceptions", "resources"] as const) {
-      expect((await anon.from(table).select("*")).error?.code, table).toBe("42501");
+      expect([[], "42501"], table).toContainEqual(await seen(table));
     }
     expect((await a.from("services").select("id")).data!.length).toBeGreaterThan(0); // A still sees their own catalog
   });

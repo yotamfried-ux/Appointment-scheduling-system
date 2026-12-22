@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const MIN_PASSWORD_LENGTH = 6; // keep in sync with supabase/config.toml [auth].minimum_password_length
+export const MIN_PASSWORD_LENGTH = 6; // keep in sync with the password policy of the Identity Platform tenant
 
 const HAS_LETTER = /[a-zA-Z]/;
 const HAS_NUMBER = /[0-9]/;

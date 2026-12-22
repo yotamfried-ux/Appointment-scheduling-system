@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { createClient } from "@/lib/supabase/server";
+import { createClient } from "@/lib/db/server";
 import { ExceptionInput, WeeklyHoursInput } from "@/modules/availability/schema";
 import { addException, removeException, replaceWeeklyHours, type AvailabilityErrorCode } from "@/modules/availability/repo";
 import { BookingRulesInput } from "@/modules/tenancy/booking-rules";
@@ -20,15 +20,15 @@ type Ok = { ok: true };
 type Fail<C extends string> = { ok: false; code: C };
 
 async function context() {
-  const supabase = await createClient();
-  const { data } = await supabase.auth.getClaims();
-  const gate = data?.claims ? await checkSession(supabase, data.claims) : null;
+  const db = await createClient();
+  const { data } = await db.auth.getClaims();
+  const gate = data?.claims ? await checkSession(db, data.claims) : null;
   if (!gate?.live) return { ok: false as const, error: "NOT_AUTHENTICATED" as const };
   if (!gate.secondFactor) return { ok: false as const, error: "FORBIDDEN" as const };
-  if (!(await legalAccepted(supabase))) return { ok: false as const, error: "FORBIDDEN" as const }; // CMP-03 on actions too
-  const business = (await listMyBusinesses(supabase))[0];
+  if (!(await legalAccepted(db))) return { ok: false as const, error: "FORBIDDEN" as const }; // CMP-03 on actions too
+  const business = (await listMyBusinesses(db))[0];
   if (!business) return { ok: false as const, error: "FORBIDDEN" as const };
-  return { ok: true as const, supabase, businessId: business.id };
+  return { ok: true as const, db, businessId: business.id };
 }
 
 export async function saveServiceAction(raw: unknown): Promise<Ok | Fail<CatalogErrorCode>> {
@@ -36,7 +36,7 @@ export async function saveServiceAction(raw: unknown): Promise<Ok | Fail<Catalog
   if (!c.ok) return { ok: false, code: c.error };
   const parsed = ServiceInput.safeParse(raw);
   if (!parsed.success) return { ok: false, code: "VALIDATION" };
-  const r = await saveService(c.supabase, c.businessId, parsed.data);
+  const r = await saveService(c.db, c.businessId, parsed.data);
   if (r.ok) revalidatePath("/settings/services");
   return r;
 }
@@ -45,7 +45,7 @@ export async function setServiceActiveAction(id: unknown, active: unknown): Prom
   const c = await context();
   if (!c.ok) return { ok: false, code: c.error };
   if (typeof id !== "string" || typeof active !== "boolean") return { ok: false, code: "VALIDATION" };
-  const r = await setServiceActive(c.supabase, c.businessId, id, active);
+  const r = await setServiceActive(c.db, c.businessId, id, active);
   if (r.ok) revalidatePath("/settings/services");
   return r;
 }
@@ -55,7 +55,7 @@ export async function saveHoursAction(raw: unknown): Promise<Ok | Fail<Availabil
   if (!c.ok) return { ok: false, code: c.error };
   const parsed = WeeklyHoursInput.safeParse(raw);
   if (!parsed.success) return { ok: false, code: "VALIDATION" };
-  const r = await replaceWeeklyHours(c.supabase, c.businessId, parsed.data);
+  const r = await replaceWeeklyHours(c.db, c.businessId, parsed.data);
   if (r.ok) revalidatePath("/settings/hours");
   return r;
 }
@@ -65,11 +65,11 @@ export async function addExceptionAction(raw: unknown): Promise<(Ok & { conflict
   if (!c.ok) return { ok: false, code: c.error };
   const parsed = ExceptionInput.safeParse(raw);
   if (!parsed.success) return { ok: false, code: "VALIDATION" };
-  const r = await addException(c.supabase, c.businessId, parsed.data);
+  const r = await addException(c.db, c.businessId, parsed.data);
   if (!r.ok) return r;
   let conflictCount = 0;
   if (parsed.data.kind === "closed") {
-    const { count } = await c.supabase
+    const { count } = await c.db
       .from("appointments")
       .select("id", { count: "exact", head: true })
       .eq("business_id", c.businessId)
@@ -85,7 +85,7 @@ export async function addExceptionAction(raw: unknown): Promise<(Ok & { conflict
 export async function removeExceptionAction(id: unknown): Promise<Ok | Fail<AvailabilityErrorCode>> {
   const c = await context();
   if (!c.ok) return { ok: false, code: c.error };
-  const r = await removeException(c.supabase, c.businessId, id);
+  const r = await removeException(c.db, c.businessId, id);
   if (r.ok) revalidatePath("/settings/hours");
   return r;
 }
@@ -97,7 +97,7 @@ export async function saveBookingRulesAction(raw: unknown): Promise<Ok | Fail<"N
   const p = BookingRulesInput.safeParse(raw);
   if (!p.success) return { ok: false, code: "VALIDATION" };
   const r = p.data;
-  const { data, error } = await c.supabase.from("businesses").update({
+  const { data, error } = await c.db.from("businesses").update({
     requires_approval: r.requiresApproval, cancel_until_hours: r.cancelUntilHours, min_notice_minutes: r.minNoticeMinutes, booking_horizon_days: r.horizonDays,
     address: r.address, no_show_policy: r.noShowPolicy, no_show_threshold: r.noShowThreshold, block_message: r.blockMessage === "" ? null : r.blockMessage,
     attendance_alert_minutes: r.attendanceAlertMinutes, auto_complete_hours: r.autoCompleteHours, digest_frequency: r.digestFrequency, reschedule_service_change: r.rescheduleServiceChange,
@@ -116,7 +116,7 @@ export async function createStaffAction(raw: unknown): Promise<{ ok: true; id: s
   if (!c.ok) return { ok: false, code: c.error };
   const name = StaffNameInput.safeParse(raw);
   if (!name.success) return { ok: false, code: "VALIDATION" };
-  const r = await createStaff(c.supabase, c.businessId, name.data);
+  const r = await createStaff(c.db, c.businessId, name.data);
   if (r.ok) revalidatePath("/settings/team");
   return r;
 }
@@ -126,7 +126,7 @@ export async function updateStaffAction(raw: unknown): Promise<{ ok: true; futur
   if (!c.ok) return { ok: false, code: c.error };
   const p = StaffUpdateInput.safeParse(raw);
   if (!p.success) return { ok: false, code: "VALIDATION" };
-  const r = await updateStaff(c.supabase, p.data.id, { name: p.data.name, active: p.data.active });
+  const r = await updateStaff(c.db, p.data.id, { name: p.data.name, active: p.data.active });
   if (r.ok) revalidatePath("/settings/team");
   return r;
 }
@@ -136,7 +136,7 @@ export async function setServiceStaffAction(raw: unknown): Promise<Ok | TeamFail
   if (!c.ok) return { ok: false, code: c.error };
   const p = ServiceStaffInput.safeParse(raw);
   if (!p.success) return { ok: false, code: "VALIDATION" };
-  const r = await setServiceStaff(c.supabase, p.data.serviceId, p.data.resourceIds);
+  const r = await setServiceStaff(c.db, p.data.serviceId, p.data.resourceIds);
   if (r.ok) revalidatePath("/settings/team");
   return r;
 }
@@ -147,7 +147,7 @@ export async function saveStaffHoursAction(resourceId: unknown, raw: unknown): P
   const id = z.uuid().safeParse(resourceId);
   const hours = WeeklyHoursInput.safeParse(raw);
   if (!id.success || !hours.success) return { ok: false, code: "VALIDATION" };
-  const r = await setStaffHours(c.supabase, id.data, hours.data);
+  const r = await setStaffHours(c.db, id.data, hours.data);
   if (r.ok) revalidatePath("/settings/team");
   return r;
 }
@@ -161,7 +161,7 @@ export async function checkSlugAction(raw: unknown): Promise<{ ok: true; availab
   if (!c.ok) return { ok: false, code: c.error };
   const p = SlugInput.safeParse(raw);
   if (!p.success) return { ok: false, code: "VALIDATION" };
-  const { data, error } = await c.supabase.rpc("slug_available", { p_slug: p.data });
+  const { data, error } = await c.db.rpc("slug_available", { p_slug: p.data });
   if (error) return { ok: false, code: mapRpcError(error) === "RATE_LIMITED" ? "RATE_LIMITED" : "FAILED" };
   return { ok: true, available: data === true };
 }
@@ -171,7 +171,7 @@ export async function changeSlugAction(raw: unknown): Promise<{ ok: true; slug: 
   if (!c.ok) return { ok: false, code: c.error };
   const p = SlugInput.safeParse(raw);
   if (!p.success) return { ok: false, code: "VALIDATION" };
-  const { data, error } = await c.supabase.rpc("change_business_slug", { p_business: c.businessId, p_new_slug: p.data });
+  const { data, error } = await c.db.rpc("change_business_slug", { p_business: c.businessId, p_new_slug: p.data });
   if (error) {
     if ((error.message ?? "").includes("redirect_limit")) return { ok: false, code: "TOO_MANY_CHANGES" };
     const code = mapRpcError(error);

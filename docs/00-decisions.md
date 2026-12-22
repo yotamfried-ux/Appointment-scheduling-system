@@ -1,5 +1,7 @@
 # יומן החלטות
 
+> **2026-12-22:** this document was written before the move to Google Cloud and is kept as a record. Where it says Supabase read Cloud SQL and Identity Platform; where it says Vercel read Cloud Run and Cloud Scheduler. Current facts: [INFRASTRUCTURE.md](../INFRASTRUCTURE.md).
+
 > נרשם לפי הנחיית המשתמש: "אלך עם ההמלצות שלך. בגרסה הנוכחית נשתמש רק בתזכורות מייל עם Resend ולא עם WhatsApp."
 > החלטה שמסומנת ⏳ ממתינה לפעולה או לאישור נקודתי לפני ביצוע.
 

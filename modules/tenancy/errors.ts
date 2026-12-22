@@ -1,4 +1,4 @@
-// Maps database/RPC errors (SQLSTATE + message from supabase/migrations/*_tenancy_core.sql) to stable app codes.
+// Maps database/RPC errors (SQLSTATE + message from db/migrations/*_tenancy_core.sql) to stable app codes.
 // Pure, so the mapping is unit-tested without a database. Messages never leak SQL details to the browser.
 export type TenancyErrorCode =
   | "NOT_AUTHENTICATED"

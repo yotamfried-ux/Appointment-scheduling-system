@@ -25,7 +25,7 @@ select job_name, started_at, error from job_runs where status='failed' order by 
 ```
 
 ## 2. Google Cloud Scheduler
-Vercel is retired; `vercel.json` is history. Each job is one Cloud Scheduler HTTP job in `tori-appointments-d2r` that sends `Authorization: Bearer $CRON_SECRET`.
+Each job is one Cloud Scheduler HTTP job in `tori-appointments-d2r` that sends `Authorization: Bearer $CRON_SECRET`.
 **Whether these exist today was NOT verified** (no cloud credentials in the session that wrote this). Check first: `gcloud scheduler jobs list --project tori-appointments-d2r --location us-central1`.
 ```bash
 URL=https://tori-appointments-staging-22krbig4zq-uc.a.run.app

@@ -1,5 +1,5 @@
 -- Growth drill (docs/runbooks/db-growth-and-cost.md): 200 businesses with ~4,000 appointments each (800k appointments, 80k customers, 800k messages, ~1 GB) in the LOCAL database.
--- Seed only: triggers/foreign keys are skipped, the rows are consistent by construction. Never run against a cloud project. Remove with `npx supabase db reset`.
+-- Seed only: triggers/foreign keys are skipped, the rows are consistent by construction. Never run against a cloud project. Remove by building the database again (scripts/db/local-postgres.sh).
 \timing on
 set session_replication_role = replica;      -- seed only: skip triggers/FK checks (data below is consistent by construction)
 begin;

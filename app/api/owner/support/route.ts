@@ -11,7 +11,7 @@ export const POST = api(async (req) => {
   const ctx = await ownerContext();
   const ticket = await openTicket(ctx, parse(SupportTicketBody, await readJson(req)));
   if (needsPerson(ticket)) {
-    const { data } = await ctx.supabase.auth.getUser();
+    const { data } = await ctx.db.auth.getUser();
     after(() => mailTicket(ticket, data?.user?.email ?? null).catch(() => console.warn(JSON.stringify({ level: "warn", msg: "support e-mail not sent", ticket: ticket.id }))));
   }
   return { ticket };

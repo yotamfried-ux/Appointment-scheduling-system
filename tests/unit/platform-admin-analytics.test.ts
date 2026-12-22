@@ -91,7 +91,7 @@ describe("Platform Admin & Registration Notifications", () => {
 describe("Analytics Service Privacy & Invariants", () => {
   it("scrubs customer PII before saving analytics events", async () => {
     let capturedPayload: Record<string, unknown> | null = null;
-    const fakeSupabase = {
+    const fakeDb = {
       from: (table: string) => {
         expect(table).toBe("analytics_events");
         return {
@@ -103,7 +103,7 @@ describe("Analytics Service Privacy & Invariants", () => {
       },
     } as any;
 
-    const ok = await recordAnalyticsEvent(fakeSupabase, {
+    const ok = await recordAnalyticsEvent(fakeDb, {
       businessId: "00000000-0000-0000-0000-000000000001",
       eventType: "booking_created",
       eventTarget: "appointment-123",

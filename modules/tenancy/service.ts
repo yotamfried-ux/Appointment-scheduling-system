@@ -1,7 +1,7 @@
 import "server-only";
-// Tenancy service: runs with the USER's Supabase client (publishable key + their JWT), so RLS always applies.
-// Writes go through the RPCs (supabase/migrations/*_tenancy_core.sql); the system-db (secret key) path is never used here.
-import type { SupabaseClient } from "@/lib/db-stub";
+// Tenancy service: runs with the USER's database client (tori_app role + their claims), so RLS always applies.
+// Writes go through the RPCs (db/migrations/*_tenancy_core.sql); the system-db (tori_service) path is never used here.
+import type { DbClient } from "@/lib/db/types";
 import { mapRpcError, type TenancyErrorCode } from "@/modules/tenancy/errors";
 import { slugCandidates, type CreateBusinessInput } from "@/modules/tenancy/schema";
 
@@ -16,9 +16,9 @@ export interface BusinessSummary {
   created_at?: string;
 }
 
-export async function createBusiness(supabase: SupabaseClient, input: CreateBusinessInput): Promise<Result<BusinessSummary>> {
+export async function createBusiness(db: DbClient, input: CreateBusinessInput): Promise<Result<BusinessSummary>> {
   for (const slug of slugCandidates(input.name, Math.random, input.slug)) {
-    const { data, error } = await supabase.rpc("create_business", {
+    const { data, error } = await db.rpc("create_business", {
       p_name: input.name,
       p_kind: input.kind,
       p_phone: input.phone,
@@ -29,14 +29,14 @@ export async function createBusiness(supabase: SupabaseClient, input: CreateBusi
     if (!error) {
       const summary = data as BusinessSummary;
       if (input.ownerName && input.ownerName.trim().length >= 2) {
-        const { data: defaultRes } = await supabase
+        const { data: defaultRes } = await db
           .from("resources")
           .select("id")
           .eq("business_id", summary.id)
           .eq("is_default", true)
           .single();
         if (defaultRes?.id) {
-          await supabase.rpc("update_staff", {
+          await db.rpc("update_staff", {
             p_resource: defaultRes.id,
             p_name: input.ownerName.trim(),
             p_active: null,
@@ -51,12 +51,12 @@ export async function createBusiness(supabase: SupabaseClient, input: CreateBusi
   return { ok: false, code: "SLUG_TAKEN" };
 }
 
-export async function listMyBusinesses(supabase: SupabaseClient): Promise<BusinessSummary[]> {
-  const { data } = await supabase.from("businesses").select("id, slug, name, kind, published_at, created_at").order("created_at");
+export async function listMyBusinesses(db: DbClient): Promise<BusinessSummary[]> {
+  const { data } = await db.from("businesses").select("id, slug, name, kind, published_at, created_at").order("created_at");
   return (data ?? []) as BusinessSummary[];
 }
 
-export async function publishBusiness(supabase: SupabaseClient, businessId: string): Promise<Result<BusinessSummary>> {
-  const { data, error } = await supabase.rpc("publish_business", { p_business: businessId });
+export async function publishBusiness(db: DbClient, businessId: string): Promise<Result<BusinessSummary>> {
+  const { data, error } = await db.rpc("publish_business", { p_business: businessId });
   return error ? { ok: false, code: mapRpcError(error) } : { ok: true, value: data as BusinessSummary };
 }

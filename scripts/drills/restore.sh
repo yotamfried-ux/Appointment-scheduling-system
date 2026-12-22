@@ -4,36 +4,34 @@
 # same row counts per table, schema lint clean, RLS still enabled and forced, policies and functions the same, and the tenant rules still hold.
 #   bash scripts/drills/restore.sh
 set -uo pipefail
-DB="${DB_CONTAINER:-supabase_db_appointment-scheduling-system}"
-SRC=postgres
+DB_URL="${DB_URL:-postgres://postgres@127.0.0.1:5432/tori_dev}"
+case "$DB_URL" in *@127.0.0.1:*|*@localhost:*) ;; *) echo "refusing: DB_URL must be a loopback PostgreSQL" >&2; exit 2 ;; esac
 SCRATCH="restore_drill_$(date +%s)"
-psql_src() { docker exec -i "$DB" psql -U postgres -d "$SRC" -At -v ON_ERROR_STOP=1 "$@"; }
-psql_dst() { docker exec -i "$DB" psql -U postgres -d "$SCRATCH" -At -v ON_ERROR_STOP=1 "$@"; }
+url_for() { node -e 'const u=new URL(process.argv[1]);u.pathname="/"+process.argv[2];console.log(u.href)' "$DB_URL" "$1"; }
+DST_URL="$(url_for "$SCRATCH")"
+TMP="$(mktemp -d)"
+psql_src() { psql "$DB_URL" -At -v ON_ERROR_STOP=1 "$@"; }
+psql_dst() { psql "$DST_URL" -At -v ON_ERROR_STOP=1 "$@"; }
 fail=0
 ok()  { printf '  PASS  %s\n' "$1"; }
 bad() { printf '  FAIL  %s\n' "$1"; fail=1; }
 
 echo "== 1. dump (custom format, public + private + auth)"
 t0=$(date +%s)
-docker exec "$DB" pg_dump -U postgres -d "$SRC" -Fc -n public -n private -n auth -f /tmp/drill.dump || { echo "dump failed"; exit 2; }
-size=$(docker exec "$DB" sh -c 'stat -c %s /tmp/drill.dump')
+pg_dump "$DB_URL" -Fc -n public -n private -n auth -f "$TMP/drill.dump" || { echo "dump failed"; exit 2; }
+size=$(stat -c %s "$TMP/drill.dump")
 echo "  dump size: ${size} bytes, $(( $(date +%s) - t0 ))s"
 
 echo "== 2. restore into a NEW database ($SCRATCH)"
 t1=$(date +%s)
-docker exec "$DB" psql -U postgres -d postgres -c "create database $SCRATCH" >/dev/null || { echo "cannot create scratch database"; exit 2; }
-trap 'docker exec "$DB" psql -U postgres -d postgres -c "drop database if exists $SCRATCH with (force)" >/dev/null 2>&1; docker exec "$DB" rm -f /tmp/drill.dump' EXIT
+psql "$(url_for postgres)" -c "create database $SCRATCH" >/dev/null || { echo "cannot create scratch database"; exit 2; }
+trap 'psql "$(url_for postgres)" -c "drop database if exists $SCRATCH with (force)" >/dev/null 2>&1; rm -rf "$TMP"' EXIT
 # an empty database still has a `public` schema, and the dump creates its own
 psql_dst -c 'drop schema public cascade; create schema extensions; create extension if not exists pgcrypto schema extensions; create extension if not exists "uuid-ossp" schema extensions; create extension if not exists btree_gist schema extensions;' >/dev/null
-docker exec "$DB" pg_restore -U postgres -d "$SCRATCH" --no-owner /tmp/drill.dump 2>/tmp/restore.err
+pg_restore -d "$DST_URL" --no-owner "$TMP/drill.dump" 2>"$TMP/restore.err"
 echo "  restore finished in $(( $(date +%s) - t1 ))s"
-# The only errors allowed are Supabase-owned-role default privileges on the auth schema (a plain database has no supabase_auth_admin rights to grant them);
-# on Supabase itself the platform restores those. Any OTHER error fails the drill.
-other=$(grep -E "^pg_restore: error" /tmp/restore.err | grep -v "permission denied to change default privileges" | grep -v "^pg_restore: error: could not execute query" | head -5)
-real=$(grep -c "^pg_restore: error: could not execute query" /tmp/restore.err)
-benign=$(grep -c "permission denied to change default privileges" /tmp/restore.err)
-echo "  errors reported: $real (of which expected default-privilege errors: $benign)"
-[ -z "$other" ] && [ "$real" = "$benign" ] && ok "pg_restore: no unexpected errors" || { bad "pg_restore: unexpected errors"; grep -E "ERROR|error" /tmp/restore.err | grep -v "default privileges" | head -5; }
+errors=$(grep -c "^pg_restore: error" "$TMP/restore.err")
+[ "$errors" = "0" ] && ok "pg_restore: no errors" || { bad "pg_restore: $errors error(s)"; grep -A1 "^pg_restore: error" "$TMP/restore.err" | head -8; }
 
 if [ -n "${DRILL_SABOTAGE:-}" ]; then # negative control: prove the checks below can fail
   psql_dst -c "delete from public.rate_counters where ctid in (select ctid from public.rate_counters limit 1)" >/dev/null

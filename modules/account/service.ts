@@ -17,7 +17,7 @@ export function requireOwner(ctx: OwnerCtx) {
 
 export async function exportAccount(ctx: OwnerCtx): Promise<{ filename: string; body: string }> {
   requireOwner(ctx);
-  const { data, error } = await ctx.supabase.rpc("owner_export_account", { p_business: ctx.business.id });
+  const { data, error } = await ctx.db.rpc("owner_export_account", { p_business: ctx.business.id });
   if (error) throw mapError(error);
   const day = new Date().toISOString().slice(0, 10);
   return { filename: `account-export-${day}.json`, body: JSON.stringify(data, null, 2) };
@@ -25,7 +25,7 @@ export async function exportAccount(ctx: OwnerCtx): Promise<{ filename: string; 
 
 export async function exportAccountXlsx(ctx: OwnerCtx): Promise<{ filename: string; body: Uint8Array }> {
   requireOwner(ctx);
-  const { data, error } = await ctx.supabase.rpc("owner_export_account", { p_business: ctx.business.id });
+  const { data, error } = await ctx.db.rpc("owner_export_account", { p_business: ctx.business.id });
   if (error) throw mapError(error);
   const doc = (data ?? {}) as {
     exportedAt?: string;
@@ -146,7 +146,7 @@ export type DeletionOutcome = { outcome: "requested" | "already"; scheduledFor: 
 
 export async function requestDeletion(ctx: OwnerCtx, confirmName: string): Promise<DeletionOutcome> {
   requireOwner(ctx);
-  const { data, error } = await ctx.supabase.rpc("request_business_deletion", { p_business: ctx.business.id, p_confirm_name: confirmName });
+  const { data, error } = await ctx.db.rpc("request_business_deletion", { p_business: ctx.business.id, p_confirm_name: confirmName });
   if (error) {
     if (error.message.includes("confirmation_mismatch")) throw fail("VALIDATION_FAILED", "שם העסק שהוקלד אינו תואם.", [{ field: "confirmName", message: "הקלידו את שם העסק בדיוק כפי שהוא מופיע." }]);
     throw mapError(error);
@@ -156,12 +156,12 @@ export async function requestDeletion(ctx: OwnerCtx, confirmName: string): Promi
 
 export async function cancelDeletion(ctx: OwnerCtx): Promise<DeletionOutcome> {
   requireOwner(ctx);
-  const { data, error } = await ctx.supabase.rpc("cancel_business_deletion", { p_business: ctx.business.id });
+  const { data, error } = await ctx.db.rpc("cancel_business_deletion", { p_business: ctx.business.id });
   if (error) throw mapError(error);
   return data as DeletionOutcome;
 }
 
 export async function deletionStatus(ctx: OwnerCtx): Promise<{ scheduledFor: string } | null> {
-  const { data } = await ctx.supabase.from("businesses").select("deletion_scheduled_for").eq("id", ctx.business.id).single();
+  const { data } = await ctx.db.from("businesses").select("deletion_scheduled_for").eq("id", ctx.business.id).single();
   return data?.deletion_scheduled_for ? { scheduledFor: data.deletion_scheduled_for as string } : null;
 }

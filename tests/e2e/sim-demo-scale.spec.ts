@@ -5,7 +5,6 @@ import { noOverflow } from "./helpers/sim";
 // SIM 9 · Demo-scale realism: a business with ~60 customers and ~400 appointments. A busy day (24 appointments, 8 of them waiting for approval) still
 // renders within 3 seconds, the approvals panel shows at most 4 requests plus a "show all" control, and nothing scrolls sideways.
 // Old behaviour: every waiting request was listed, pushing the day's schedule off the screen.
-test.skip(!process.env.E2E_REAL_SUPABASE, "needs local Supabase: `npm run db:start && source scripts/local-env.sh`");
 test.setTimeout(120_000);
 
 const BUSY = 24;

@@ -3,7 +3,6 @@ import { expect, test, type Page } from "@playwright/test";
 import { admin, loginAs, makeBusiness } from "./helpers/business";
 
 // Stage 16 / TEAM-01..03, 09 in the owner's browser: add, rename, set hours, restrict a service, deactivate (nothing moves silently), public names notice.
-test.skip(!process.env.E2E_REAL_SUPABASE, "needs local Supabase: `npm run db:start && source scripts/local-env.sh`");
 const axe = (page: Page) => new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
 const noOverflow = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 

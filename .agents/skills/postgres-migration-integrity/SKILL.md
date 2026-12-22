@@ -1,21 +1,21 @@
 ---
 name: postgres-migration-integrity
 description: >-
-  Pre-flight validation protocol for PostgreSQL and Supabase PL/pgSQL migrations,
+  Pre-flight validation protocol for PostgreSQL PL/pgSQL migrations,
   stored procedure dependencies, atomic schema changes, and error code mapping.
   Use whenever creating, editing, or applying database migrations and RPC functions.
 ---
 
 # PostgreSQL Migration Integrity & Dependency Guard
 
-פרוטוקול הנדסי קפדני למניעת שגיאות זמן-ריצה במיגרציות מסד נתונים, פונקציות `security definer`, ותלויות בין פרוצדורות ב-PostgreSQL ו-Supabase.
+פרוטוקול הנדסי קפדני למניעת שגיאות זמן-ריצה במיגרציות מסד נתונים, פונקציות `security definer`, ותלויות בין פרוצדורות ב-PostgreSQL.
 
 ## עקרונות ברזל (Core Invariants)
 
 ### 1. אימות תלויות מוקדם (Dependency Audit Before Authoring)
 - **האיסור**: לעולם אין לקרוא לפונקציה פנימית (`private.*`) או פונקציית עזר על סמך הזיכרון.
 - **הנוהל**:
-  1. יש לסרוק את קובצי המיגרציה הקודמים ב-`supabase/migrations/` או לתשאל ישירות את קטלוג מסד הנתונים (`pg_proc`, `information_schema.routines`) כדי לאמת את השם המדויק, ה-schema, וסוגי הפרמטרים של הפונקציה הנקראת.
+  1. יש לסרוק את קובצי המיגרציה הקודמים ב-`db/migrations/` או לתשאל ישירות את קטלוג מסד הנתונים (`pg_proc`, `information_schema.routines`) כדי לאמת את השם המדויק, ה-schema, וסוגי הפרמטרים של הפונקציה הנקראת.
   2. יש לוודא שטבלאות, עמודות ואינדקסים שהפונקציה מסתמכת עליהם כבר קיימים או מוגדרים מוקדם יותר באותה מיגרציה.
   3. **דוגמה לתקלה שנמנעת**: קריאה ל-`private.second_factor_satisfied()` כאשר הפונקציה הוגדרה בשם `private.second_factor_ok()` – שגרמה לקריסת שלב שמירת השעות באונבורדינג.
 

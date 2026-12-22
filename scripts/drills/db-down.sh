@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # OPS-03 drill (local): what do visitors and monitors see while the database is unreachable, and does everything recover by itself?
-# Needs: the local Supabase stack (npm run db:start), a running app (npm run build && npm run start, env from scripts/local-env.sh), a published business.
-#   BASE=http://127.0.0.1:3100 bash scripts/drills/db-down.sh
+# Needs: a local PostgreSQL made by scripts/db/local-postgres.sh (run by this user or root, so its processes can be frozen), the app running on it, a published business.
+#   DB_URL=postgres://postgres@127.0.0.1:5432/tori_dev BASE=http://127.0.0.1:3100 bash scripts/drills/db-down.sh
 set -uo pipefail
 BASE="${BASE:-http://127.0.0.1:3100}"
-DB="${DB_CONTAINER:-supabase_db_appointment-scheduling-system}"
-SLUG="$(docker exec "$DB" psql -U postgres -At -c "select slug from public.businesses where published_at is not null order by created_at desc limit 1")"
+DB_URL="${DB_URL:-postgres://postgres@127.0.0.1:5432/tori_dev}"
+case "$DB_URL" in *@127.0.0.1:*|*@localhost:*) ;; *) echo "refusing: DB_URL must be a loopback PostgreSQL" >&2; exit 2 ;; esac
+SLUG="$(psql "$DB_URL" -At -c "select slug from public.businesses where published_at is not null order by created_at desc limit 1")"
 [ -n "$SLUG" ] || { echo "no published business to probe"; exit 2; }
-LEAK='postgres|supabase|ECONN|ETIMEDOUT|stack|at \/|node_modules|SUPABASE|secret|jwt'
+LEAK='postgres|ECONN|ETIMEDOUT|stack|at \/|node_modules|cloudsql|secret|jwt'
 fail=0
 
 probe() { # name path expect-regex
@@ -27,8 +28,11 @@ probe "booking page"                  "/book/$SLUG"                     '^200$'
 probe "login page"                    /auth/login                       '^200$'
 
 echo "== database paused"
-docker pause "$DB" >/dev/null
-trap 'docker unpause "$DB" >/dev/null 2>&1' EXIT
+# Freeze (SIGSTOP) the server and every connection it has open: it accepts nothing and answers nothing, like a hung machine.
+PM="$(head -1 "$(psql "$DB_URL" -Atc 'show data_directory')/postmaster.pid")"
+PIDS="$PM $(pgrep -P "$PM" | tr '\n' ' ')"
+trap 'kill -CONT $PIDS 2>/dev/null' EXIT
+kill -STOP $PIDS
 sleep 1
 probe "liveness /api/health"          /api/health                       '^200$'      # must not depend on the database
 probe "readiness /api/ready"          /api/ready                        '^503$'      # must say so, quickly
@@ -38,7 +42,7 @@ probe "booking page"                  "/book/$SLUG"                     '^(200|5
 probe "login page"                    /auth/login                       '^200$'      # static shell, no DB needed
 
 echo "== database back"
-docker unpause "$DB" >/dev/null; trap - EXIT
+kill -CONT $PIDS; trap - EXIT
 for i in $(seq 1 30); do [ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "$BASE/api/ready")" = "200" ] && break; sleep 1; done
 probe "readiness /api/ready"          /api/ready                        '^200$'
 probe "public services"               "/api/public/$SLUG/services"      '^200$'

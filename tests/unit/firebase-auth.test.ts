@@ -237,8 +237,8 @@ describe("pg-client transaction wrapper (RLS session GUCs)", () => {
 });
 
 describe("RLS migration & SQL isolation test contract", () => {
-  const migPath = join(__dirname, "../../supabase/migrations/20261217000000_firebase_auth_and_rls.sql");
-  const testSqlPath = join(__dirname, "../../supabase/tests/database/350_firebase_rls_isolation.sql");
+  const migPath = join(__dirname, "../../db/migrations/20261217000000_firebase_auth_and_rls.sql");
+  const testSqlPath = join(__dirname, "../../db/tests/database/350_firebase_rls_isolation.sql");
 
   it("defines app_users, auth.users view, auth.uid/auth.jwt GUCs, FKs, FORCE RLS, and tori_app/tori_service policies", () => {
     const sql = readFileSync(migPath, "utf8");

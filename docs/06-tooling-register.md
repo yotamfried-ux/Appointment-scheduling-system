@@ -9,7 +9,6 @@
 |---|---|---|---|
 | **superpowers** 6.4.1 | Plugin (user) | brainstorming, כתיבת תוכניות, TDD, systematic-debugging, verification-before-completion, code review, worktrees | `.claude/settings.json` |
 | **ui-ux-pro-max** 2.13.0 | Plugin | מערכות עיצוב לפי תחום, כללי נימוק UI, צ'קליסט נגישות לפני מסירה | `.claude/settings.json` |
-| **supabase** (רשמי) 0.1.15 | Plugin | סקילי Supabase + `supabase-postgres-best-practices` (RLS, אינדקסים, ביצועים) | `.claude/settings.json` |
 | **design** (Anthropic) 1.2.0 | Plugin | `accessibility-review`, `design-critique`, `design-system`, `design-handoff`, `ux-copy` | `.claude/settings.json` |
 | **graphify** 0.9.66 | CLI + MCP | גרף קוד מקומי (`graphify-out/`, לא נשמר ב-git); שאילתות מבנה/השפעה במקום חיפוש עיוור כשהריפו גדל | `.mcp.json`, `npm run graph:build` |
 | **Playwright MCP** 0.0.83 | MCP (מוצמד) | חקירה אינטראקטיבית של הדפדפן, צילומי מסך, שחזור באגים | `.mcp.json` |
@@ -17,7 +16,8 @@
 | **design-review** + **pragmatic-code-review** | Subagents + פקודות (מ-`OneRedOak/claude-code-workflows`, נבדקו לפני העתקה — פרומפטים בלבד, ללא hooks/סקריפטים) | `/design-review` מול Preview חי (Playwright), `/pragmatic-code-review` | `.claude/agents`, `.claude/commands` |
 | **@playwright/test** 1.56.1 + **@axe-core/playwright** | Dev deps | E2E במובייל ובדסקטופ + WCAG 2.2 AA אוטומטי | `playwright.config.ts` |
 | **Vitest** + Testing Library | Dev deps | בדיקות יחידה/רכיב | `vitest.config.mts` |
-| **Supabase CLI** 2.120 + **pgTAP** | Dev dep | סטאק מקומי אמיתי (DB, Auth, REST, מייל), בדיקות DB | `supabase/`, `npm run db:*` |
+| **PostgreSQL** מקומי | בדיקות | מסד אמיתי שנבנה מהמיגרציות, עם שרת התחברות מדומה | `scripts/db/local-postgres.sh`, `npm run test:db`, `test:browser`, `test:e2e` |
+| **GitHub Actions → Cloud Run** | פריסה | בדיקות, קונטיינר, מיגרציות ושחרור | `.github/workflows/deploy.yml`, `docker/Dockerfile` |
 | **Gitleaks** 8.30.1 · **Trivy** 0.75.0 · **OSV-Scanner** 2.2.2 | CLI מקומי + CI | סודות, תלויות, misconfig. הגרסאות אומתו כקיימות | `.github/workflows/security.yml` |
 | **CodeQL** | CI | SAST ל-JS/TS | `.github/workflows/security.yml` |
 | **Dependabot** | CI | עדכוני תלויות + פעולות | `.github/dependabot.yml` |
@@ -25,7 +25,7 @@
 
 ### זמינים בסשן (ללא התקנה)
 - **סקילים מובנים:** `security-review`, `code-review`, `simplify`, `dataviz` (לפני כל גרף/KPI), `artifact-design`, `loop`.
-- **קונקטורים:** Supabase (כולל `get_advisors` אחרי כל DDL — יופעל מול פרויקט אמיתי), Vercel (פריסה, לוגים), GitHub, Context7 (תיעוד עדכני — חובה לפני API של ספרייה), Figma/Canva (אב-טיפוס), Postman/Swagger (חוזי API בהמשך).
+- **קונקטורים:** GitHub, Context7 (תיעוד עדכני — חובה לפני API של ספרייה), Figma/Canva (אב-טיפוס), Postman/Swagger (חוזי API בהמשך).
 
 ## נשקל ולא הותקן (במכוון)
 

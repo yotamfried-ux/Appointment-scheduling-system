@@ -1,5 +1,7 @@
 # קטלוג תרחישים — תכנון מראש למערכת הזמנת תורים SaaS
 
+> **2026-12-22:** this document was written before the move to Google Cloud and is kept as a record. Where it says Supabase read Cloud SQL and Identity Platform; where it says Vercel read Cloud Run and Cloud Scheduler. Current facts: [INFRASTRUCTURE.md](../INFRASTRUCTURE.md).
+
 > מטרה: לגלות מראש מה יכול לקרות במערכת מהסוג הזה (כולל מקרי קצה ותקלות), ולתרגם כל תרחיש ל**החלטת תכנון** ול**ראיה שנדרשת**.
 > שיטה (מתוך Engineering-OS: `patterns/testing/project-qualification.md`, `evidence-and-simulation.md`, `templates/booking-system`, `patterns/integrations/calendar` — Booking State Machine, `docs/troubleshooting/{database,payments,realtime}.md`):
 > *capability × layer × evidence*. תרחיש הוא "ניתן לאימות" רק כשיש ראיה טרייה בשכבות שרמת הסיכון שלו דורשת. אין הופכים NOT TESTED / BLOCKED ל-PASS. מוק אינו ראיה לאינטגרציה.

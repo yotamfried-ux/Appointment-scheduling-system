@@ -1,0 +1,16 @@
+.git
+.github
+.claude
+.agents
+node_modules
+.next
+docs/*
+!docs/infrastructure
+db
+gha-creds-*.json
+*.log
+test-results
+playwright-report
+strix-credentials.txt
+.env*
+!.env.example

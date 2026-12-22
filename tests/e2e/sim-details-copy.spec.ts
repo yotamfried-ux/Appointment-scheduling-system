@@ -3,7 +3,6 @@ import { fakeIp, makeBusiness } from "./helpers/business";
 
 // SIM 6 · The details step of booking says honestly what each field is for. The phone is only for the business to reach the customer (no messages are sent to it);
 // the e-mail receives the confirmation, the reminder and the manage link. Old behaviour: the phone hint promised "a confirmation and a reminder" to a number that never gets one.
-test.skip(!process.env.E2E_REAL_SUPABASE, "needs local Supabase: `npm run db:start && source scripts/local-env.sh`");
 
 const hintOf = (field: Locator) =>
   field.evaluate((el) => (el.getAttribute("aria-describedby") ?? "").split(" ").map((id) => document.getElementById(id)?.textContent ?? "").join(" ").trim());
