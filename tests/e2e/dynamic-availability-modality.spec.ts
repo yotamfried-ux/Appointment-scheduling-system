@@ -11,26 +11,26 @@ const noOverflow = async (page: Page) =>
 // ============================================================================
 // SUITE 1: UI + API Contract E2E (Runs in all environments, Desktop & Mobile)
 // ============================================================================
-test.describe("E2E Â· Dynamic Availability & Modality (UI + API)", () => {
+test.describe("E2E · Dynamic Availability & Modality (UI + API)", () => {
   test("TEST-A, TEST-B, TEST-C: 6+ availability intervals, manual HH:MM entry, short-window warning, overlap guard, and mobile 360x800 layout", async ({ page }) => {
     await page.goto("/design/onboarding");
-    await page.getByLabel("×©× ×”×¢×¡×§").fill("×ž×•×¨×” ×¤×¨×˜×™ ×ž×ª×ž×˜×™×§×”");
-    await page.getByLabel("×˜×œ×¤×•×Ÿ ×œ×™×¦×™×¨×ª ×§×©×¨").fill("050-1234567");
-    await page.getByLabel("×¡×•×’ ×”×¢×¡×§").selectOption("teacher");
+    await page.getByLabel("שם העסק").fill("מורה פרטי מתמטיקה");
+    await page.getByLabel("טלפון ליצירת קשר").fill("050-1234567");
+    await page.getByLabel("סוג העסק").selectOption("teacher");
     await page.getByTestId("continue").click();
 
     // Step 2: Services (teacher has 60m and 90m services; minServiceDuration = 60)
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("×ž×” ××ª× ×ž×¦×™×¢×™×?");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("מה אתם מציעים?");
     await page.getByTestId("continue").click();
 
     // Step 3: Hours Editor
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("×ž×ª×™ ××ª× ×¤×ª×•×—×™×?");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("מתי אתם פתוחים?");
 
-    // TEST-B: Enter a 30-min window (10:15â€“10:45) for a 60-min service -> short-window warning is displayed
+    // TEST-B: Enter a 30-min window (10:15–10:45) for a 60-min service -> short-window warning is displayed
     await page.getByTestId("manual-from-0-0").fill("10:15");
     await page.getByTestId("manual-to-0-0").fill("10:45");
     await expect(page.getByTestId("short-window-0-0")).toBeVisible();
-    await expect(page.getByTestId("short-window-0-0")).toContainText("×§×¦×¨ ×ž×ž×©×š ×”×©×™×¨×•×ª");
+    await expect(page.getByTestId("short-window-0-0")).toContainText("קצר ממשך השירות");
 
     // TEST-C: Overlapping intervals are flagged and block continuation
     await page.getByTestId("add-window-0").click();
@@ -38,9 +38,9 @@ test.describe("E2E Â· Dynamic Availability & Modality (UI + API)", () => {
     await page.getByTestId("manual-to-0-0").fill("09:30");
     await page.getByTestId("manual-from-0-1").fill("09:00");
     await page.getByTestId("manual-to-0-1").fill("10:00");
-    await expect(page.getByTestId("hours-0").getByText("×”×˜×•×•×—×™× ×—×•×¤×¤×™×.").first()).toBeVisible();
+    await expect(page.getByTestId("hours-0").getByText("הטווחים חופפים.").first()).toBeVisible();
     await page.getByTestId("continue").click();
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("×ž×ª×™ ××ª× ×¤×ª×•×—×™×?");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("מתי אתם פתוחים?");
 
     // Resolve the overlap on windows 0 & 1 first so add-window-0 re-enables, then add up to 6 intervals
     await page.getByTestId("manual-from-0-0").fill("08:00");
@@ -70,7 +70,7 @@ test.describe("E2E Â· Dynamic Availability & Modality (UI + API)", () => {
     }
     await expect(page.getByTestId("hours-0").getByRole("img")).toHaveAttribute(
       "aria-label",
-      /08:00â€“09:00, 10:15â€“11:15, 13:05â€“14:05, 16:30â€“17:30, 19:00â€“20:00, 20:30â€“21:30/,
+      /08:00–09:00, 10:15–11:15, 13:05–14:05, 16:30–17:30, 19:00–20:00, 20:30–21:30/,
     );
 
     expect((await axe(page)).violations).toEqual([]);
@@ -80,21 +80,21 @@ test.describe("E2E Â· Dynamic Availability & Modality (UI + API)", () => {
     await noOverflow(page);
 
     await page.getByTestId("continue").click();
-    await expect(page.getByTestId("done-title")).toHaveText("×”×¢×¡×§ ×ž×•×›×Ÿ ×œ×§×‘×œ ×ª×•×¨×™×");
+    await expect(page.getByTestId("done-title")).toHaveText("העסק מוכן לקבל תורים");
   });
 
   test("TEST-D2: Day is full (00:00-24:00) disables add-window, displays explanatory guidance banner, and re-enables when shortened", async ({ page }) => {
     await page.goto("/design/onboarding");
-    await page.getByLabel("×©× ×”×¢×¡×§").fill("×§×œ×™× ×™×§×” ×¨×¤×•××™×ª");
-    await page.getByLabel("×˜×œ×¤×•×Ÿ ×œ×™×¦×™×¨×ª ×§×©×¨").fill("052-9876543");
+    await page.getByLabel("שם העסק").fill("קליניקה רפואית");
+    await page.getByLabel("טלפון ליצירת קשר").fill("052-9876543");
     await page.getByTestId("continue").click();
 
     // Step 2: Services
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("×ž×” ××ª× ×ž×¦×™×¢×™×?");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("מה אתם מציעים?");
     await page.getByTestId("continue").click();
 
     // Step 3: Hours Editor
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("×ž×ª×™ ××ª× ×¤×ª×•×—×™×?");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("מתי אתם פתוחים?");
 
     // Fill Sunday with 00:00 to 24:00
     await page.getByTestId("manual-from-0-0").fill("00:00");
@@ -102,8 +102,8 @@ test.describe("E2E Â· Dynamic Availability & Modality (UI + API)", () => {
 
     // Verify explanation banner is visible and add-window button is disabled
     await expect(page.getByTestId("day-full-0")).toBeVisible();
-    await expect(page.getByTestId("day-full-0")).toContainText("××™×Ÿ ×¢×•×“ ×–×ž×Ÿ ×¤× ×•×™ ×‘×™×•× ×–×”");
-    await expect(page.getByTestId("day-full-0")).toContainText("×œ×¢×¨×•×š, ×œ×§×¦×¨ ××• ×œ×¤×¦×œ");
+    await expect(page.getByTestId("day-full-0")).toContainText("אין עוד זמן פנוי ביום זה");
+    await expect(page.getByTestId("day-full-0")).toContainText("לערוך, לקצר או לפצל");
     await expect(page.getByTestId("add-window-0")).toBeDisabled();
 
     // Accessibility check on day-full state
@@ -145,15 +145,15 @@ test.describe("E2E Â· Dynamic Availability & Modality (UI + API)", () => {
 
     await expect(page.getByTestId("modality-selector")).toBeVisible();
     await page.getByTestId("location-online").check({ force: true });
-    await expect(page.getByTestId("summary-modality")).toContainText("××•× ×œ×™×™×Ÿ");
+    await expect(page.getByTestId("summary-modality")).toContainText("אונליין");
 
-    await page.getByLabel("×©× ×ž×œ×").fill("×“× ×” ××•× ×œ×™×™×Ÿ");
-    await page.getByLabel("×˜×œ×¤×•×Ÿ × ×™×™×“").fill("050-2223301");
-    await page.getByLabel("××™×ž×™×™×œ").fill("dana-online@example.com");
-    await page.getByLabel("×›×™×ª×” ××• ×¨×ž×”").fill("×™×´× - 5 ×™×—×´×œ");
+    await page.getByLabel("שם מלא").fill("דנה אונליין");
+    await page.getByLabel("טלפון נייד").fill("050-2223301");
+    await page.getByLabel("אימייל").fill("dana-online@example.com");
+    await page.getByLabel("כיתה או רמה").fill("י״א - 5 יח״ל");
     await page.getByTestId("continue").click();
 
-    await expect(page.getByTestId("done-modality")).toContainText("××•× ×œ×™×™×Ÿ");
+    await expect(page.getByTestId("done-modality")).toContainText("אונליין");
     expect((await axe(page)).violations).toEqual([]);
 
     // --- TEST-F: Customer books a FRONTAL appointment on the same business ---
@@ -168,24 +168,24 @@ test.describe("E2E Â· Dynamic Availability & Modality (UI + API)", () => {
     await page.getByTestId("continue").click();
 
     await page.getByTestId("location-business").check({ force: true });
-    await expect(page.getByTestId("summary-modality")).toContainText("×¤×¨×•× ×˜×œ×™");
+    await expect(page.getByTestId("summary-modality")).toContainText("פרונטלי");
 
-    await page.getByLabel("×©× ×ž×œ×").fill("× ×•×¢× ×¤×¨×•× ×˜×œ×™");
-    await page.getByLabel("×˜×œ×¤×•×Ÿ × ×™×™×“").fill("050-2223302");
-    await page.getByLabel("××™×ž×™×™×œ").fill("noam-frontal@example.com");
-    await page.getByLabel("×›×™×ª×” ××• ×¨×ž×”").fill("×™×´×‘ - ×¤×™×–×™×§×”");
+    await page.getByLabel("שם מלא").fill("נועם פרונטלי");
+    await page.getByLabel("טלפון נייד").fill("050-2223302");
+    await page.getByLabel("אימייל").fill("noam-frontal@example.com");
+    await page.getByLabel("כיתה או רמה").fill("י״ב - פיזיקה");
     await page.getByTestId("continue").click();
 
-    await expect(page.getByTestId("done-modality")).toContainText("×¤×¨×•× ×˜×œ×™");
+    await expect(page.getByTestId("done-modality")).toContainText("פרונטלי");
 
-    // --- Verify Owner Dashboard displays distinct ModalityBadges ("××•× ×œ×™×™×Ÿ" vs "×¤×¨×•× ×˜×œ×™") in Schedule & Approvals ---
+    // --- Verify Owner Dashboard displays distinct ModalityBadges ("אונליין" vs "פרונטלי") in Schedule & Approvals ---
     await page.goto(`/design/dashboard?kind=teacher&session=${session}`);
     const schedule = page.getByTestId("schedule");
-    const onlineRow = schedule.locator("li").filter({ hasText: "×“× ×” ××•× ×œ×™×™×Ÿ" });
-    const frontalRow = schedule.locator("li").filter({ hasText: "× ×•×¢× ×¤×¨×•× ×˜×œ×™" });
-    await expect(onlineRow).toContainText("××•× ×œ×™×™×Ÿ");
+    const onlineRow = schedule.locator("li").filter({ hasText: "דנה אונליין" });
+    const frontalRow = schedule.locator("li").filter({ hasText: "נועם פרונטלי" });
+    await expect(onlineRow).toContainText("אונליין");
     await expect(onlineRow).toHaveAttribute("data-modality", "online");
-    await expect(frontalRow).toContainText("×¤×¨×•× ×˜×œ×™");
+    await expect(frontalRow).toContainText("פרונטלי");
     await expect(frontalRow).toHaveAttribute("data-modality", "business");
     expect((await axe(page)).violations).toEqual([]);
 
@@ -201,7 +201,7 @@ test.describe("E2E Â· Dynamic Availability & Modality (UI + API)", () => {
     await page.getByTestId("continue").click();
 
     await expect(page.getByTestId("single-modality-info")).toBeVisible();
-    await expect(page.getByTestId("single-modality-info")).toContainText("×¤×¨×•× ×˜×œ×™");
+    await expect(page.getByTestId("single-modality-info")).toContainText("פרונטלי");
     await expect(page.getByTestId("modality-selector")).toHaveCount(0);
 
     // Direct API call with unsupported location ("online") on barber is rejected with 400 VALIDATION_FAILED
@@ -211,7 +211,7 @@ test.describe("E2E Â· Dynamic Availability & Modality (UI + API)", () => {
         serviceId: "haircut",
         date: "2026-10-15",
         time: "10:00",
-        customer: { fullName: "×‘×“×™×§×”", phone: "0501234567", email: "test@example.com" },
+        customer: { fullName: "בדיקה", phone: "0501234567", email: "test@example.com" },
         location: "online",
         intake: {},
         acceptedTerms: ACCEPTED,
@@ -226,7 +226,7 @@ test.describe("E2E Â· Dynamic Availability & Modality (UI + API)", () => {
 // ============================================================================
 // SUITE 2: Full-Stack Real Supabase E2E (Runs when E2E_REAL_SUPABASE=1)
 // ============================================================================
-test.describe("Full-Stack Real Supabase Â· Dynamic Availability & Modality", () => {
+test.describe("Full-Stack Real Supabase · Dynamic Availability & Modality", () => {
   test.skip(!process.env.E2E_REAL_SUPABASE, "needs local Supabase: `npm run db:start && source scripts/local-env.sh`");
 
   const PW = "Correct-Horse-Battery-9";
@@ -245,16 +245,16 @@ test.describe("Full-Stack Real Supabase Â· Dynamic Availability & Modality", (
     return new Date(Date.UTC(y, m - 1, d)).getUTCDay();
   };
 
-  async function signUpAndOnboard(page: Page, email: string, kind = "teacher", name = "×¡×˜×•×“×™×• ×”×•×¨××”") {
+  async function signUpAndOnboard(page: Page, email: string, kind = "teacher", name = "סטודיו הוראה") {
     await page.goto("/auth/sign-up");
-    await page.getByLabel("××™×ž×™×™×œ").fill(email);
-    await page.getByLabel("×¡×™×¡×ž×”", { exact: true }).fill(PW);
-    await page.getByLabel("××™×ž×•×ª ×¡×™×¡×ž×”").fill(PW);
-    await page.getByRole("button", { name: "×™×¦×™×¨×ª ×—×©×‘×•×Ÿ" }).click();
+    await page.getByLabel("אימייל").fill(email);
+    await page.getByLabel("סיסמה", { exact: true }).fill(PW);
+    await page.getByLabel("אימות סיסמה").fill(PW);
+    await page.getByRole("button", { name: "יצירת חשבון" }).click();
     await page.goto(extractLink((await waitForMail(email)).html, "/auth/confirm"));
-    await page.getByLabel("×©× ×”×¢×¡×§").fill(name);
-    await page.getByLabel("×˜×œ×¤×•×Ÿ ×œ×™×¦×™×¨×ª ×§×©×¨").fill("050-1234567");
-    await page.getByLabel("×¡×•×’ ×”×¢×¡×§").selectOption(kind);
+    await page.getByLabel("שם העסק").fill(name);
+    await page.getByLabel("טלפון ליצירת קשר").fill("050-1234567");
+    await page.getByLabel("סוג העסק").selectOption(kind);
     for (let i = 0; i < 3; i++) await page.getByTestId("continue").click();
     await expect(page.getByTestId("done-title")).toBeVisible();
   }
@@ -268,7 +268,7 @@ test.describe("Full-Stack Real Supabase Â· Dynamic Availability & Modality", (
 
   test("TEST-A..D (DB): 6+ manual minute intervals, short-window warning, overlap validation, and concurrent saves", async ({ page }) => {
     const email = unique("dyn-avail");
-    await signUpAndOnboard(page, email, "teacher", "×ž×•×¨×” ×¤×¨×˜×™ ×ž×ª×ž×˜×™×§×”");
+    await signUpAndOnboard(page, email, "teacher", "מורה פרטי מתמטיקה");
     const db = await clientFor(email);
     const biz = (await db.from("businesses").select("id, slug").single()).data!;
 
@@ -276,7 +276,7 @@ test.describe("Full-Stack Real Supabase Â· Dynamic Availability & Modality", (
     const wd = weekdayOfIso(targetDate);
 
     await page.goto("/settings/hours");
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("×©×¢×•×ª ×¤×¢×™×œ×•×ª");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("שעות פעילות");
 
     const dayRow = page.getByTestId(`hours-${wd}`);
     const toggle = page.getByRole("switch").nth(wd);
@@ -301,7 +301,7 @@ test.describe("Full-Stack Real Supabase Â· Dynamic Availability & Modality", (
     }
 
     await page.getByTestId("save-hours").click();
-    await expect(page.getByRole("status").filter({ hasText: "×”×©×¢×•×ª × ×©×ž×¨×•." })).toBeVisible();
+    await expect(page.getByRole("status").filter({ hasText: "השעות נשמרו." })).toBeVisible();
 
     const savedRules = (
       await db.from("availability_rules").select("start_minute, end_minute").eq("business_id", biz.id).eq("weekday", wd).order("start_minute")
@@ -336,7 +336,7 @@ test.describe("Full-Stack Real Supabase Â· Dynamic Availability & Modality", (
 
   test("TEST-A50 (real Supabase): 50 windows survive RPC, database reload, owner UI reload, and public slot generation", async ({ page }) => {
     const email = unique("verify-fifty");
-    await signUpAndOnboard(page, email, "teacher", "×ž×•×¨×” ×¤×¨×˜×™ â€” 50 ×˜×•×•×—×™×");
+    await signUpAndOnboard(page, email, "teacher", "מורה פרטי — 50 טווחים");
     const db = await clientFor(email);
 
     const { data: business, error: businessError } = await db.from("businesses").select("id, slug").single();

@@ -28,13 +28,13 @@ export async function ownerContext(): Promise<OwnerCtx> {
   const { data } = await supabase.auth.getClaims();
   const claims = data?.claims;
   const gate = claims ? await checkSession(supabase, claims) : null;
-  if (!claims || !gate?.live) throw fail("UNAUTHENTICATED", "×™×© ×œ×”×ª×—×‘×¨ ×ž×—×“×©.");
-  if (!gate.secondFactor) throw fail("UNAUTHENTICATED", "× ×“×¨×© ××™×ž×•×ª ×“×•-×©×œ×‘×™.");
+  if (!claims || !gate?.live) throw fail("UNAUTHENTICATED", "יש להתחבר מחדש.");
+  if (!gate.secondFactor) throw fail("UNAUTHENTICATED", "נדרש אימות דו-שלבי.");
   const [accepted, joined] = await Promise.all([
     legalAccepted(supabase),
     supabase.from("business_members").select("role, businesses!inner(id, name, kind, timezone, waitlist_enabled, waitlist_auto_offer, created_at)").eq("user_id", String(claims.sub)).order("businesses(created_at)").limit(1),
   ]);
-  if (!accepted) throw fail("FORBIDDEN", "×™×© ×œ××©×¨ ××ª ×”×ª× ××™× ×•×ž×“×™× ×™×•×ª ×”×¤×¨×˜×™×•×ª ×”×ž×¢×•×“×›× ×™× ×œ×¤× ×™ ×”×ž×©×š ×”×©×™×ž×•×©.");
+  if (!accepted) throw fail("FORBIDDEN", "יש לאשר את התנאים ומדיניות הפרטיות המעודכנים לפני המשך השימוש.");
   const row = joined.data?.[0] as { role?: string; businesses?: OwnerCtx["business"] | OwnerCtx["business"][] } | undefined;
   const embedded = Array.isArray(row?.businesses) ? row?.businesses[0] : row?.businesses;
   if (!joined.error && embedded && row?.role) {
@@ -44,7 +44,7 @@ export async function ownerContext(): Promise<OwnerCtx> {
   if (joined.error) console.error(JSON.stringify({ level: "warn", msg: "owner context: joined read failed, using the two-step read", code: joined.error.code }));
   const { data: rows } = await supabase.from("businesses").select("id, name, kind, timezone, waitlist_enabled, waitlist_auto_offer").order("created_at").limit(1);
   const b = rows?.[0] as OwnerCtx["business"] | undefined;
-  if (!b) throw fail("FORBIDDEN", "××™×Ÿ ×¢×¡×§ ×ž×§×•×©×¨ ×œ×—×©×‘×•×Ÿ.");
+  if (!b) throw fail("FORBIDDEN", "אין עסק מקושר לחשבון.");
   const { data: m } = await supabase.from("business_members").select("role").eq("business_id", b.id).eq("user_id", String(claims.sub)).maybeSingle();
   return { supabase, business: b, role: (m?.role as string | undefined) ?? "staff" };
 }
@@ -251,32 +251,32 @@ export async function agenda(
 
 export function mapError(e: { code?: string | null; message?: string | null }) {
   const m = e.message ?? "";
-  if (m.includes("slot_taken")) return fail("SLOT_TAKEN", "×‘×©×¢×” ×”×–×• ×›×‘×¨ ×™×© ×ª×•×¨.");
-  if (m.includes("too_early")) return fail("TOO_EARLY", "××¤×©×¨ ×œ×¡×ž×Ÿ ×ª×•×¨ ×›×”×•×©×œ× ××• ×›\"×œ× ×”×’×™×¢\" ×¨×§ ××—×¨×™ ×©×”×ª×—×™×œ.");
-  if (m.includes("invalid_transition")) return fail("INVALID_TRANSITION", "×”×ª×•×¨ ×›×‘×¨ ×”×©×ª× ×”. ×¨×¢× × ×• ××ª ×”×“×£.");
-  if (m.includes("slot_in_past") || m.includes("slot_too_far")) return fail("INVALID_SLOT", "××¤×©×¨ ×œ×”×•×¡×™×£ ×ª×•×¨ ×¢×“ 24 ×©×¢×•×ª ××—×•×¨×”.");
-  if (m.includes("service_unavailable")) return fail("SERVICE_UNAVAILABLE", "×”×©×™×¨×•×ª ××™× ×• ×–×ž×™×Ÿ.");
-  if (m.includes("resource_mismatch")) return fail("VALIDATION_FAILED", "×”××“× ×©× ×‘×—×¨ ××™× ×• ×–×ž×™×Ÿ.");
-  if (m.includes("invalid_location")) return fail("VALIDATION_FAILED", "××•×¤×Ÿ ×§×‘×œ×ª ×”×©×™×¨×•×ª ×©× ×‘×—×¨ ××™× ×• ×–×ž×™×Ÿ ×œ×©×™×¨×•×ª ×–×”.", [{ field: "location", message: "××•×¤×Ÿ ×§×‘×œ×ª ×”×©×™×¨×•×ª ×©× ×‘×—×¨ ××™× ×• ×–×ž×™×Ÿ ×œ×©×™×¨×•×ª ×–×”." }]);
-  if (m.includes("slot_unavailable")) return fail("SLOT_TAKEN", "××™ ××¤×©×¨ ×œ×”×¦×™×¢ ××ª ×”×©×¢×” ×”×–×•: ×”×™× ×ª×¤×•×¡×”, ×§×¨×•×‘×” ×ž×“×™ ××• ×©×›×‘×¨ ×™×© ×¢×œ×™×” ×”×¦×¢×”.");
-  if (m.includes("invalid_state")) return fail("INVALID_TRANSITION", "×œ×ž×ž×ª×™×Ÿ ×›×‘×¨ ×™×© ×”×¦×¢×” ××• ×©×”×•× ×”×•×¡×¨. ×¨×¢× × ×• ××ª ×”×“×£.");
-  if (m.includes("plan_required") || m.includes("plan_limit") || m.includes("billing_inactive")) return fail("PAYMENT_REQUIRED", m.includes("plan_limit") ? "×”×’×¢×ª× ×œ×ž×›×¡×ª ×”×©×™×¨×•×ª×™× ×‘×—×‘×™×œ×”. ×©×“×¨×’×• ×›×“×™ ×œ×”×•×¡×™×£." : m.includes("billing_inactive") ? "×”×ž× ×•×™ ××™× ×• ×¤×¢×™×œ, ×•×œ×›×Ÿ ××™ ××¤×©×¨ ×œ×”×•×¡×™×£ ×ª×•×¨×™× ×—×“×©×™×." : "×”×ª×›×•× ×” ×”×–×• ××™× ×” ×›×œ×•×œ×” ×‘×ž× ×•×™ ×”× ×•×›×—×™.");
-  if (e.code === "42501") return fail("NOT_FOUND", "×œ× × ×ž×¦×."); // not yours and not existing look the same
-  if (e.code === "28000") return fail("UNAUTHENTICATED", "×™×© ×œ×”×ª×—×‘×¨ ×ž×—×“×©.");
-  if (e.code === "23514") return fail("VALIDATION_FAILED", "×”×‘×§×©×” ××™× ×” ×ª×§×™× ×”.");
+  if (m.includes("slot_taken")) return fail("SLOT_TAKEN", "בשעה הזו כבר יש תור.");
+  if (m.includes("too_early")) return fail("TOO_EARLY", "אפשר לסמן תור כהושלם או כ\"לא הגיע\" רק אחרי שהתחיל.");
+  if (m.includes("invalid_transition")) return fail("INVALID_TRANSITION", "התור כבר השתנה. רעננו את הדף.");
+  if (m.includes("slot_in_past") || m.includes("slot_too_far")) return fail("INVALID_SLOT", "אפשר להוסיף תור עד 24 שעות אחורה.");
+  if (m.includes("service_unavailable")) return fail("SERVICE_UNAVAILABLE", "השירות אינו זמין.");
+  if (m.includes("resource_mismatch")) return fail("VALIDATION_FAILED", "האדם שנבחר אינו זמין.");
+  if (m.includes("invalid_location")) return fail("VALIDATION_FAILED", "אופן קבלת השירות שנבחר אינו זמין לשירות זה.", [{ field: "location", message: "אופן קבלת השירות שנבחר אינו זמין לשירות זה." }]);
+  if (m.includes("slot_unavailable")) return fail("SLOT_TAKEN", "אי אפשר להציע את השעה הזו: היא תפוסה, קרובה מדי או שכבר יש עליה הצעה.");
+  if (m.includes("invalid_state")) return fail("INVALID_TRANSITION", "לממתין כבר יש הצעה או שהוא הוסר. רעננו את הדף.");
+  if (m.includes("plan_required") || m.includes("plan_limit") || m.includes("billing_inactive")) return fail("PAYMENT_REQUIRED", m.includes("plan_limit") ? "הגעתם למכסת השירותים בחבילה. שדרגו כדי להוסיף." : m.includes("billing_inactive") ? "המנוי אינו פעיל, ולכן אי אפשר להוסיף תורים חדשים." : "התכונה הזו אינה כלולה במנוי הנוכחי.");
+  if (e.code === "42501") return fail("NOT_FOUND", "לא נמצא."); // not yours and not existing look the same
+  if (e.code === "28000") return fail("UNAUTHENTICATED", "יש להתחבר מחדש.");
+  if (e.code === "23514") return fail("VALIDATION_FAILED", "הבקשה אינה תקינה.");
   console.error(JSON.stringify({ level: "error", msg: "owner rpc failed", code: e.code })); // no PII in logs
   return new Error("owner operation failed");
 }
 
 export async function createManual(ctx: OwnerCtx, input: C.CreateManualInput): Promise<z.infer<typeof C.CreateManualResponse>> {
   const phone = normalizePhone(input.customer.phone);
-  if (!phone) throw fail("VALIDATION_FAILED", "×”×‘×§×©×” ××™× ×” ×ª×§×™× ×”.", [{ field: "customer.phone", message: "×ž×¡×¤×¨ ×”×˜×œ×¤×•×Ÿ ××™× ×• ×ª×§×™×Ÿ." }]);
+  if (!phone) throw fail("VALIDATION_FAILED", "הבקשה אינה תקינה.", [{ field: "customer.phone", message: "מספר הטלפון אינו תקין." }]);
   const { data: svc } = await ctx.supabase.from("services").select("id, duration_minutes").eq("id", input.serviceId).eq("business_id", ctx.business.id).eq("active", true).maybeSingle();
-  if (!svc) throw fail("SERVICE_UNAVAILABLE", "×”×©×™×¨×•×ª ××™× ×• ×–×ž×™×Ÿ.");
+  if (!svc) throw fail("SERVICE_UNAVAILABLE", "השירות אינו זמין.");
   const startMin = hhmmToMinutes(input.time);
   const cal = await loadTeamCalendar(ctx.supabase, ctx.business.id);
   const active = cal.people.filter((p) => p.active);
-  if (input.personId && !active.some((p) => p.id === input.personId)) throw fail("VALIDATION_FAILED", "×”××“× ×©× ×‘×—×¨ ××™× ×• ×¤×¢×™×œ.", [{ field: "personId", message: "×”××“× ×©× ×‘×—×¨ ××™× ×• ×¤×¢×™×œ." }]);
+  if (input.personId && !active.some((p) => p.id === input.personId)) throw fail("VALIDATION_FAILED", "האדם שנבחר אינו פעיל.", [{ field: "personId", message: "האדם שנבחר אינו פעיל." }]);
   const inside = insideHours({ date: input.date, startMinute: startMin, durationMinutes: svc.duration_minutes as number, people: input.personId ? active.filter((p) => p.id === input.personId) : active, rules: cal.rules, exceptions: cal.exceptions });
   const { data, error } = await ctx.supabase.rpc("create_manual_appointment_team", {
     p_business: ctx.business.id,
@@ -299,7 +299,7 @@ export async function createManual(ctx: OwnerCtx, input: C.CreateManualInput): P
 /** RSC-04: the owner moves a booking. Whether the new time is inside opening hours is computed here (flag only, as for manual bookings): the owner may book anywhere. */
 export async function moveAppointment(ctx: OwnerCtx, id: string, input: z.infer<typeof C.OwnerMoveRequest>): Promise<z.infer<typeof C.OwnerMoveResponse>> {
   const { data: row } = await ctx.supabase.from("appointments").select("service_snapshot, resource_id").eq("id", id).maybeSingle();
-  if (!row) throw fail("NOT_FOUND", "×œ× × ×ž×¦×.");
+  if (!row) throw fail("NOT_FOUND", "לא נמצא.");
   const startMin = hhmmToMinutes(input.time);
   const duration = Number((row.service_snapshot as { durationMinutes?: number }).durationMinutes ?? 30);
   const cal = await loadTeamCalendar(ctx.supabase, ctx.business.id);
@@ -312,8 +312,8 @@ export async function moveAppointment(ctx: OwnerCtx, id: string, input: z.infer<
     p_resource: input.personId && input.personId !== row.resource_id ? input.personId : null,
   });
   if (error) {
-    if ((error.message ?? "").includes("same_slot")) throw fail("VALIDATION_FAILED", "×”×ª×•×¨ ×›×‘×¨ × ×ž×¦× ×‘×©×¢×” ×”×–×•.");
-    if ((error.message ?? "").includes("slot_in_past")) throw fail("INVALID_SLOT", "××™ ××¤×©×¨ ×œ×”×¢×‘×™×¨ ×ª×•×¨ ×œ×©×¢×” ×©×›×‘×¨ ×¢×‘×¨×”.");
+    if ((error.message ?? "").includes("same_slot")) throw fail("VALIDATION_FAILED", "התור כבר נמצא בשעה הזו.");
+    if ((error.message ?? "").includes("slot_in_past")) throw fail("INVALID_SLOT", "אי אפשר להעביר תור לשעה שכבר עברה.");
     throw mapError(error);
   }
   const r = data as { id: string; status: string };
@@ -355,7 +355,7 @@ export async function waitlistRemove(ctx: OwnerCtx, id: string): Promise<void> {
 
 export async function waitlistOffer(ctx: OwnerCtx, id: string, time: string): Promise<void> {
   const { data: e } = await ctx.supabase.from("waitlist_entries").select("on_date").eq("id", id).eq("business_id", ctx.business.id).maybeSingle();
-  if (!e) throw fail("NOT_FOUND", "×œ× × ×ž×¦×.");
+  if (!e) throw fail("NOT_FOUND", "לא נמצא.");
   const startsAt = zonedTimeToUtc(e.on_date as string, hhmmToMinutes(time), ctx.business.timezone);
   const { error } = await ctx.supabase.rpc("waitlist_manual_offer", { p_entry: id, p_starts_at: startsAt.toISOString() });
   if (error) throw mapError(error);
@@ -366,7 +366,7 @@ export async function waitlistSettings(ctx: OwnerCtx, input: { autoOffer?: boole
   const patch = { ...(input.autoOffer !== undefined ? { waitlist_auto_offer: input.autoOffer } : {}), ...(input.enabled !== undefined ? { waitlist_enabled: input.enabled } : {}) };
   const { data, error } = await ctx.supabase.from("businesses").update(patch).eq("id", ctx.business.id).select("id");
   if (error) throw mapError(error);
-  if (!data?.length) throw fail("FORBIDDEN", "×¨×§ ×ž× ×”×œ ×”×¢×¡×§ ×™×›×•×œ ×œ×©× ×•×ª ××ª ×”×”×’×“×¨×”.");
+  if (!data?.length) throw fail("FORBIDDEN", "רק מנהל העסק יכול לשנות את ההגדרה.");
 }
 
 const nameOf2 = (cal: { people: { id: string; name: string }[] }, id: string) => cal.people.find((p) => p.id === id)?.name ?? "";
