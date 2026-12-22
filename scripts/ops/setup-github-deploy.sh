@@ -23,16 +23,20 @@ gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" 
 RUNTIME_SA="$(gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format='value(spec.template.spec.serviceAccountName)')"
 NUMBER="$(gcloud projects describe "$PROJECT" --format='value(projectNumber)')"
 RUNTIME_SA="${RUNTIME_SA:-$NUMBER-compute@developer.gserviceaccount.com}"
+SERVICE_JSON="$(mktemp)"; trap 'rm -f "$SERVICE_JSON"' EXIT
+gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=json > "$SERVICE_JSON"
+echo "Settings the release needs on the service ($KEY_SECRET is added below; anything else missing would stop the release):"
+node "$(dirname "$0")/check-service.mjs" "$SERVICE_JSON" "$(dirname "$0")/../../docs/infrastructure/manifest.json" 2>&1 && echo "nothing is missing" || true
 gcloud sql instances describe "$DB_INSTANCE" --project="$DB_PROJECT" --format='value(databaseVersion)'
 echo "Cloud Build triggers that could also deploy (should be none):"
 gcloud builds triggers list --project="$PROJECT" --format='value(name)' || true
 echo
 echo "This will create in $PROJECT: service account tori-deployer, identity provider $POOL/$PROVIDER, secrets $DB_SECRET and $KEY_SECRET (if missing);"
-echo "in $DB_PROJECT: a small role $ROLE (connect to the database, take a backup); and set $KEY_SECRET on $SERVICE."
+echo "in $DB_PROJECT: a small role $ROLE (connect to the database, take a backup); and set $KEY_SECRET on $SERVICE; the scheduled job for payments (if missing); and, if you are signed in to gh, the two GitHub secrets."
 read -r -p "Continue? (yes/no) " ok; [ "$ok" = yes ] || exit 1
 
 step "Services"
-gcloud services enable iamcredentials.googleapis.com sts.googleapis.com artifactregistry.googleapis.com secretmanager.googleapis.com run.googleapis.com sqladmin.googleapis.com --project="$PROJECT"
+gcloud services enable iamcredentials.googleapis.com sts.googleapis.com artifactregistry.googleapis.com secretmanager.googleapis.com run.googleapis.com sqladmin.googleapis.com cloudscheduler.googleapis.com --project="$PROJECT"
 gcloud services enable sqladmin.googleapis.com --project="$DB_PROJECT"
 
 step "The deployer and what it may do"
@@ -49,7 +53,10 @@ step "Secrets"
 if ! has gcloud secrets describe "$DB_SECRET" --project="$PROJECT"; then
   echo "Address of the database for migrations, as the role that OWNS the tables of tori_db: postgres://USER:PASSWORD@localhost/tori_db"
   echo "(special characters in the password must be percent-encoded; nothing is shown while you paste)"
+  echo "Or, if one of these secrets already holds that address, type: secret:NAME"
+  gcloud secrets list --project="$PROJECT" --format='value(name.basename())' | sed 's/^/  /'
   read -r -s -p "> " url; echo
+  if [[ "$url" == secret:* ]]; then url="$(gcloud secrets versions access latest --secret="${url#secret:}" --project="$PROJECT" | tr -d '\r\n')"; fi
   [[ "$url" =~ ^postgres(ql)?://[^@/]+@[^/]*/tori_db(\?.*)?$ ]] || { echo "That does not look like postgres://USER:PASSWORD@localhost/tori_db"; exit 1; }
   printf '%s' "$url" | gcloud secrets create "$DB_SECRET" --project="$PROJECT" --data-file=-; unset url
 fi
@@ -71,9 +78,22 @@ gcloud iam workload-identity-pools providers "$ACTION" "$PROVIDER" --project="$P
 gcloud iam service-accounts add-iam-policy-binding "$SA" --project="$PROJECT" --role=roles/iam.workloadIdentityUser --quiet >/dev/null \
   --member="principalSet://iam.googleapis.com/projects/$NUMBER/locations/global/workloadIdentityPools/$POOL/attribute.repository/$REPO"
 
-cat <<DONE
+step "The scheduled job for payments"
+if gcloud scheduler jobs list --project="$PROJECT" --location="$REGION" --format='value(httpTarget.uri)' | grep -q '/api/jobs/payments$'; then echo "exists"; else
+  URL="$(gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format='value(status.url)')"
+  gcloud scheduler jobs create http tori-payments --project="$PROJECT" --location="$REGION" --schedule="*/5 * * * *" --time-zone=Etc/UTC --uri="$URL/api/jobs/payments" --http-method=POST \
+    --headers="Authorization=Bearer $(gcloud secrets versions access latest --secret=CRON_SECRET --project="$PROJECT" | tr -d '\r\n')" --attempt-deadline=90s --quiet >/dev/null
+  echo "created (it answers 404 until the first release)"
+fi
 
-Done. Add these two in GitHub: https://github.com/$REPO/settings/secrets/actions -> New repository secret (they are names, not keys)
-  GCP_WIF_PROVIDER   projects/$NUMBER/locations/global/workloadIdentityPools/$POOL/providers/$PROVIDER
+WIF="projects/$NUMBER/locations/global/workloadIdentityPools/$POOL/providers/$PROVIDER"
+step "GitHub"
+if has gh auth status && gh secret set GCP_WIF_PROVIDER --repo "$REPO" --body "$WIF" && gh secret set GCP_DEPLOYER_SA --repo "$REPO" --body "$SA"; then
+  echo "Done. Both secrets are set in GitHub; nothing else to do here."
+else
+  cat <<DONE
+Google Cloud is ready. Add these two in GitHub: https://github.com/$REPO/settings/secrets/actions -> New repository secret (they are names, not keys)
+  GCP_WIF_PROVIDER   $WIF
   GCP_DEPLOYER_SA    $SA
 DONE
+fi
