@@ -78,12 +78,12 @@ function shiftMonthIso(iso: string, deltaMonths: number): string {
 }
 
 /** The owner's working day, week, or month: who is coming, what needs a decision, what is free. */
-export function OwnerAgenda() {
+export function OwnerAgenda({ initialDate }: { initialDate?: string } = {}) {
   const t = useTranslations("owner");
   const tRoot = useTranslations();
   const router = useRouter();
   const [view, setView] = useState<CalendarView>("day");
-  const [date, setDate] = useState<string | undefined>(undefined);
+  const [date, setDate] = useState<string | undefined>(initialDate);
   const [load, setLoad] = useState<{ status: "loading" } | { status: "error" } | { status: "ready"; agenda: Agenda }>({ status: "loading" });
   const [state, dispatch] = useReducer(dashboardReducer, { appointments: [] as LabAppointment[] });
   const [inbox, setInbox] = useState<LabAppointment[]>([]);

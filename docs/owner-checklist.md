@@ -15,7 +15,7 @@
 | # | פעולה | היכן | למה |
 |---|---|---|---|
 | 1 | העלאת מגבלת ההוצאה של GitHub Actions | GitHub → Billing | הבדיקות האוטומטיות לא מתחילות בלעדיה |
-| 2 | גיבוי, שתי המיגרציות, `PAYMENTS_ENCRYPTION_KEY`, פריסה, משימת `payments` | `docs/runbooks/payments.md` §1 | התשלומים לא עובדים בלעדיהם |
+| 2 | גיבוי, שלוש המיגרציות, `PAYMENTS_ENCRYPTION_KEY`, פריסה, משימת `payments` | `docs/runbooks/payments.md` §1 | התשלומים לא עובדים בלעדיהם |
 | 3 | חשבון SUMIT שלך + `BILLING_PROVIDER=sumit`, ומחירים סופיים (79/149 זמניים) | `docs/runbooks/billing.md` | גביית המנוי מבעלי העסקים |
 | 4 | בדיקת 1 ₪ אמיתית מול כל ספק שתציע | `docs/runbooks/payments.md` §2 | אף ספק לא נבדק עם חשבון אמיתי |
 | 5 | עו"ד: תנאים ופרטיות 2026-12-22, כולל סעיף "איננו צד לתשלום" והעברת מידע לארה"ב; ואז אישור שלך | `docs/legal/legal-owner-approval.md` | דרישת המסמך (§2) |

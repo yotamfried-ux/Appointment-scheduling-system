@@ -81,7 +81,7 @@
   ],
   "unresolved_questions": [
     "Custom domain cutover (turim.d2ryf.com) and removal of transitional SUPABASE_* env vars.",
-    "Stage 17 migrations 20261222000000 and 20261222010000 must be applied before the new revision is deployed.",
+    "Stage 17 migrations 20261222000000, 20261222010000 and 20261222020000 must be applied before the new revision is deployed.",
     "Existence of the Cloud Scheduler jobs (docs/runbooks/jobs.md), including payments, is not verified from the repository."
   ],
   "optional_env_vars": [

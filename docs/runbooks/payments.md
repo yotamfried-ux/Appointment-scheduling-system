@@ -3,7 +3,7 @@
 The business's own provider takes the money; Tori holds a status, a reference and a link. Refunds, chargebacks and tax documents are handled at the provider.
 
 ## 1. First release (order matters)
-1. Back up `tori_db`. Apply `supabase/migrations/20261222000000_merchant_payments.sql`, then `20261222010000_subscription_charges.sql`, with the schema job (`tori-schema-sync` / `pg-migrator`). **Before** the new revision: the new code reads the new tables.
+1. Back up `tori_db`. Apply `supabase/migrations/20261222000000_merchant_payments.sql`, then `20261222010000_subscription_charges.sql`, then `20261222020000_report_payments.sql` (the reports page reads it), with the schema job (`tori-schema-sync` / `pg-migrator`). **Before** the new revision: the new code reads the new tables.
 2. Check: `psql "$ADMIN_URL" -v ON_ERROR_STOP=1 -f supabase/tests/database/360_payments_isolation.sql` prints `PASS` and leaves nothing behind.
 3. Secret Manager → Cloud Run: `PAYMENTS_ENCRYPTION_KEY` = `openssl rand -base64 32`. Keep a copy in a safe place: without it every business has to enter its keys again.
 4. Deploy. `APP_ENV=production npm run check:env` must pass.

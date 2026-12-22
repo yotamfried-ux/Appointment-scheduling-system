@@ -107,3 +107,30 @@ test("PAY-07: a package is sold and punched", async ({ page, context }) => {
   await expect(page.getByTestId(`pay-chip-${a.id}`).first()).toHaveText("שולם");
   expect((await sql<{ used: number }>("select used from public.customer_packages where business_id=$1", [s.id]))[0].used).toBe(1);
 });
+
+test("PAY-09: reports show what came in and who has not paid; the visit opens in the calendar and is settled there", async ({ page, context }) => {
+  const s = await shop(context);
+  const ago = (h: number) => new Date(Date.now() - h * 3_600_000);
+  const paid = await visit(s, "דנה כהן", ago(6), "completed");
+  await page.goto("/reports");
+  await expect(page.getByTestId("payments-untracked")).toBeVisible();
+  await fits(page, "reports, no payment yet");
+  await sql("insert into public.appointment_payments (business_id, appointment_id, kind, method, amount_cents, description, status, paid_at, created_at) values ($1,$2,'balance','cash',25000,'טיפול פנים','paid',now(), now() - interval '3 days')", [s.id, paid.id]);
+  const open = await visit(s, "אלכסנדרה בן־שושן קליינמן", ago(4), "completed");
+  await page.reload();
+  await expect(page.getByTestId("received")).toHaveText(/250\s\u200f?₪/);
+  await expect(page.getByTestId("unpaid")).toHaveText(/250\s\u200f?₪/);
+  await page.getByTestId("unpaid-details").locator("summary").click();
+  await expect(page.getByTestId("unpaid-customer")).toHaveCount(1);
+  await expect(page.getByTestId("unpaid-customer")).toContainText("אלכסנדרה");
+  await fits(page, "reports, unpaid list");
+  await shot(page, "reports-unpaid");
+  await page.getByTestId("unpaid-customer").getByRole("link", { name: /פתיחה ביומן/ }).click();
+  await page.getByTestId(`pay-${open.id}`).click();
+  await page.getByRole("button", { name: "מזומן" }).click();
+  await expect.poll(async () => (await sql<{ status: string }>("select status from public.appointment_payments where appointment_id=$1", [open.id]))[0]?.status).toBe("paid");
+  await page.goto("/reports");
+  await expect(page.getByTestId("received")).toHaveText(/500\s\u200f?₪/);
+  await expect(page.getByTestId("unpaid")).toHaveText(/^\u200f?0\s\u200f?₪/);
+  await expect(page.getByTestId("unpaid-details")).toHaveCount(0);
+});

@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { AppShell, WIDE } from "@/components/app-shell";
 import { PublishButton } from "@/app/dashboard/publish-button";
+import { IsoDate } from "@/lib/api/contracts";
 import { OwnerAgenda } from "@/components/owner/agenda";
 import { BillingBanner } from "@/components/owner/billing-banner";
 import { FirstRunTutorial } from "@/components/help/tutorial";
@@ -22,8 +23,9 @@ import { listMyBusinesses } from "@/modules/tenancy/service";
 const isNew = (createdAt: string | undefined) => Boolean(createdAt) && Date.now() - new Date(createdAt!).getTime() < 2 * 86_400_000;
 
 // Auth is enforced in proxy.ts AND re-checked here (defense in depth, docs/05 §4.2). The agenda itself is fetched from /api/owner (RLS as the signed-in user).
-export default async function DashboardPage() {
+export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ date?: string | string[] }> }) {
   const t = await getTranslations("dashboard");
+  const day = IsoDate.safeParse((await searchParams).date);
   const ts = await getTranslations("settings.nav");
   const supabase = await createClient();
   // First wave: the session/MFA/terms gate and the reads that do not depend on it run together.
@@ -70,7 +72,7 @@ export default async function DashboardPage() {
         </div>
       </section>
       {b.published_at || deletion ? null : <PublishButton businessId={b.id} />}
-      <OwnerAgenda />
+      <OwnerAgenda initialDate={day.success ? day.data : undefined} />
       <dl className="divide-y rounded-lg border bg-card">
         <div className="flex flex-col gap-1 p-4 sm:flex-row sm:justify-between sm:gap-4">
           <dt className="text-muted-foreground">{t("kind")}</dt>

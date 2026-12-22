@@ -75,7 +75,7 @@ Optional (stage 17, added in code 2026-12-22, **not yet set in Cloud Run**; neit
 
 ## 6. Unresolved Questions / Limitations
 
-- Stage 17 (payments): migrations `20261222000000` and `20261222010000` must be applied to `tori_db` BEFORE the new revision is deployed (`docs/runbooks/payments.md`).
+- Stage 17 (payments): migrations `20261222000000`, `20261222010000` and `20261222020000` must be applied to `tori_db` BEFORE the new revision is deployed (`docs/runbooks/payments.md`).
 - Cloud Scheduler: whether the jobs in `docs/runbooks/jobs.md` exist, `payments` included, was not verified from the repository.
 - External services called by the app when a business connects them: SUMIT, Grow, Morning, iCount; Meta WhatsApp when configured. None tested with a live account.
 - Custom domain cutover (turim.d2ryf.com) and removal of transitional SUPABASE_* env vars.

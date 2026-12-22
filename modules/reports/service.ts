@@ -28,6 +28,25 @@ export async function report(ctx: OwnerCtx, from: string, to: string): Promise<S
   return { ...summarize(r.rows, { from, to }, r), range: { from, to }, timezone: r.timezone };
 }
 
+export interface PaymentReport {
+  /** Local day of the first recorded payment; null when the business never recorded one. */
+  since: string | null;
+  receivedCents: number;
+  unpaidCents: number;
+  unpaidVisits: number;
+  unpaidCustomers: number;
+  /** The 50 customers who owe most; the totals cover everyone. */
+  customers: { id: string; name: string; cents: number; visits: { id: string; date: string; service: string; cents: number; sent: boolean }[] }[];
+}
+
+/** PAY-09: what came in and what is still unpaid (definitions: supabase/migrations/20261222020000_report_payments.sql). */
+export async function paymentReport(ctx: OwnerCtx, from: string, to: string): Promise<PaymentReport> {
+  const { data, error } = await ctx.supabase.rpc("owner_payment_report", { p_business: ctx.business.id, p_from: from, p_to: to });
+  if (error) throw mapError(error);
+  if (!data) throw fail("NOT_FOUND", "לא נמצא.");
+  return data as PaymentReport;
+}
+
 // ---------------------------------------------------------------- exports (admin only, streamed)
 const PAGE = 1000;
 
