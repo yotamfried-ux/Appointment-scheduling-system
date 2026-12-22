@@ -32,7 +32,7 @@ echo "Cloud Build triggers that could also deploy (should be none):"
 gcloud builds triggers list --project="$PROJECT" --format='value(name)' || true
 echo
 echo "This will create in $PROJECT: service account tori-deployer, identity provider $POOL/$PROVIDER, secrets $DB_SECRET and $KEY_SECRET (if missing);"
-echo "in $DB_PROJECT: a small role $ROLE (connect to the database, take a backup); and set $KEY_SECRET on $SERVICE; the scheduled job for payments (if missing); and, if you are signed in to gh, the two GitHub secrets."
+echo "in $DB_PROJECT: a small role $ROLE (connect to the database, take a backup); and set $KEY_SECRET on $SERVICE; the scheduled jobs that are missing (reminders, e-mails, payments and so on start running); and, if you are signed in to gh, the two GitHub secrets."
 read -r -p "Continue? (yes/no) " ok; [ "$ok" = yes ] || exit 1
 
 step "Services"
@@ -78,13 +78,25 @@ gcloud iam workload-identity-pools providers "$ACTION" "$PROVIDER" --project="$P
 gcloud iam service-accounts add-iam-policy-binding "$SA" --project="$PROJECT" --role=roles/iam.workloadIdentityUser --quiet >/dev/null \
   --member="principalSet://iam.googleapis.com/projects/$NUMBER/locations/global/workloadIdentityPools/$POOL/attribute.repository/$REPO"
 
-step "The scheduled job for payments"
-if gcloud scheduler jobs list --project="$PROJECT" --location="$REGION" --format='value(httpTarget.uri)' | grep -q '/api/jobs/payments$'; then echo "exists"; else
-  URL="$(gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format='value(status.url)')"
-  gcloud scheduler jobs create http tori-payments --project="$PROJECT" --location="$REGION" --schedule="*/5 * * * *" --time-zone=Etc/UTC --uri="$URL/api/jobs/payments" --http-method=POST \
-    --headers="Authorization=Bearer $(gcloud secrets versions access latest --secret=CRON_SECRET --project="$PROJECT" | tr -d '\r\n')" --attempt-deadline=90s --quiet >/dev/null
-  echo "created (it answers 404 until the first release)"
-fi
+step "Scheduled jobs (only the missing ones)"
+EXISTING="$(gcloud scheduler jobs list --project="$PROJECT" --location="$REGION" --format='value(httpTarget.uri)')"
+URL="$(gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format='value(status.url)')"
+CRON="$(gcloud secrets versions access latest --secret=CRON_SECRET --project="$PROJECT" | tr -d '\r\n')"
+while read -r name schedule; do
+  if grep -q "/api/jobs/$name\$" <<< "$EXISTING"; then echo "$name: exists"; continue; fi
+  gcloud scheduler jobs create http "tori-$name" --project="$PROJECT" --location="$REGION" --schedule="$schedule" --time-zone=Etc/UTC --uri="$URL/api/jobs/$name" --http-method=POST \
+    --headers="Authorization=Bearer $CRON" --attempt-deadline=90s --quiet >/dev/null </dev/null
+  echo "$name: created"
+done <<'JOBS'
+outbox */5 * * * *
+reminders */15 * * * *
+waitlist */5 * * * *
+payments */5 * * * *
+maintenance 20 3 * * *
+monitor */15 * * * *
+JOBS
+unset CRON
+echo "(payments answers 404 until the first release)"
 
 WIF="projects/$NUMBER/locations/global/workloadIdentityPools/$POOL/providers/$PROVIDER"
 step "GitHub"

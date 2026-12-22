@@ -19,7 +19,7 @@ Changes to `docs/**` and `*.md` alone do not release. By hand: Actions → Deplo
    git clone https://github.com/yotamfried-ux/Appointment-scheduling-system && cd Appointment-scheduling-system
    bash scripts/ops/setup-github-deploy.sh
    ```
-   It shows what it will create and asks before doing it. It asks once for the address of the database as the role that owns the tables; that value goes straight to Secret Manager. If a secret already holds it, answer `secret:NAME`. It also creates the `payments` scheduled job when missing.
+   It shows what it will create and asks before doing it. It asks once for the address of the database as the role that owns the tables; that value goes straight to Secret Manager. If a secret already holds it, answer `secret:NAME`. It also creates the scheduled jobs that are missing (`docs/runbooks/jobs.md`).
 2. Only if you skipped `gh auth login`: add the two names it prints as repository secrets: `GCP_WIF_PROVIDER`, `GCP_DEPLOYER_SA`. They are not keys: Google accepts them only from `deploy.yml` on `main` of this repository.
 3. Keep a copy of `PAYMENTS_ENCRYPTION_KEY` (Secret Manager) in a safe place. Losing it means every business connects its payment provider again.
 4. `gcloud builds triggers list --project tori-appointments-d2r` should be empty. A trigger on `cloudbuild.yaml` would be a second, unchecked way to deploy.
