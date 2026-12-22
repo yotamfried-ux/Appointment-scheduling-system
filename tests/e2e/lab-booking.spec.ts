@@ -4,7 +4,11 @@ import { expect, test, type Page } from "@playwright/test";
 // Prototype journey "נועם" (customer on a phone): service → day → time → details → confirmation.
 // Scenarios: BKG-01 (≤4 steps, mobile 360), BKG-03 (slot hold timer), BKG-15, ACC-03 (phone), UX-01/02/08.
 
-const axe = (page: Page) => new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
+// Colours are judged once they have settled: a sample taken in the middle of a selection's short colour transition is not a colour anyone reads.
+const axe = async (page: Page) => {
+  await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running" || a.effect?.getComputedTiming().iterations === Infinity));
+  return new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
+};
 const noOverflow = async (page: Page) =>
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 
