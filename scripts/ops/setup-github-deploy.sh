@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # ONE-TIME setup that lets .github/workflows/deploy.yml release to Google Cloud without any stored key. Run it in Cloud Shell (or in Git Bash on Windows) as an owner of both projects:
 #   bash scripts/ops/setup-github-deploy.sh
+# Look without changing anything: bash scripts/ops/setup-github-deploy.sh check
 # Safe to run again: it creates only what is missing. It never prints a secret.
 # Afterwards GitHub can act in Google Cloud ONLY from deploy.yml on the main branch of this one repository.
 set -euo pipefail
@@ -31,10 +32,30 @@ RUNTIME_SA="${RUNTIME_SA:-$NUMBER-compute@developer.gserviceaccount.com}"
 SERVICE_JSON="$(mktemp)"; trap 'rm -f "$SERVICE_JSON"' EXIT
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format=json > "$SERVICE_JSON"
 echo "Settings the release needs on the service ($KEY_SECRET is added below; anything else missing would stop the release):"
-node "$(dirname "$0")/check-service.mjs" "$SERVICE_JSON" "$(dirname "$0")/../../docs/infrastructure/manifest.json" 2>&1 && echo "nothing is missing" || true
+MANIFEST="$(dirname "$0")/../../docs/infrastructure/manifest.json"
+if command -v node >/dev/null; then node "$(dirname "$0")/check-service.mjs" "$SERVICE_JSON" "$MANIFEST" 2>&1 && echo "nothing is missing" || true
+elif command -v python3 >/dev/null; then # the same comparison, for a machine without Node; names only
+  python3 -I - "$SERVICE_JSON" "$MANIFEST" <<'PY'
+import json, sys
+service, manifest = (json.load(open(p, encoding="utf-8")) for p in sys.argv[1:3])
+names = {e["name"] for e in service["spec"]["template"]["spec"]["containers"][0].get("env", [])}
+missing = [n for n in manifest["required_env_vars"] if not n.startswith("NEXT_PUBLIC_") and n not in names]
+print("missing: " + ", ".join(missing) if missing else "nothing is missing")
+old = sorted(n for n in names if n.startswith(("ALLOW_", "SUPABASE_", "NEXT_PUBLIC_SUPABASE_", "VERCEL")))
+if old: print("should not be there: " + ", ".join(old))
+PY
+else echo "could not check: neither node nor python3 is here"; fi
 gcloud sql instances describe "$DB_INSTANCE" --project="$DB_PROJECT" --format='value(databaseVersion)'
 echo "Cloud Build triggers that could also deploy (should be none):"
 gcloud builds triggers list --project="$PROJECT" --format='value(name)' || true
+if [ "${1:-}" = check ]; then # names only, nothing changes
+  echo "Secrets:"; gcloud secrets list --project="$PROJECT" --format='value(name.basename())' | sed 's/^/  /' || true
+  echo "Database users:"; gcloud sql users list --instance="$DB_INSTANCE" --project="$DB_PROJECT" --format='value(name)' | sed 's/^/  /' || true
+  echo "Cloud Run jobs:"; gcloud run jobs list --project="$PROJECT" --region="$REGION" --format='value(metadata.name)' | sed 's/^/  /' || true
+  echo "Scheduled jobs:"; gcloud scheduler jobs list --project="$PROJECT" --location="$REGION" --quiet --format='value(name.basename(),state,schedule)' < /dev/null | sed 's/^/  /' || true
+  echo "gh signed in here: $(has gh auth status && echo yes || echo no)"
+  echo; echo "Only checked; nothing was changed."; exit 0
+fi
 echo
 echo "This will create in $PROJECT: service account tori-deployer, identity provider $POOL/$PROVIDER, secrets $DB_SECRET and $KEY_SECRET (if missing);"
 echo "in $DB_PROJECT: a small role $ROLE (connect to the database, take a backup); and set $KEY_SECRET on $SERVICE; the scheduled jobs that are missing (reminders, e-mails, payments and so on start running); and, if you are signed in to gh, the two GitHub secrets."
