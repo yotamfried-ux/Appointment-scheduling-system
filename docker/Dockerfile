@@ -1,7 +1,7 @@
 # The production image, built once per release by .github/workflows/deploy.yml. Adapted from OR-system's Dockerfile.
 # It is NOT in the repository root on purpose: `gcloud run deploy --source` (cloudbuild.yaml, the emergency path) would pick it up there and lose the public build values.
 #   docker build -f docker/Dockerfile --build-arg NEXT_PUBLIC_SITE_URL=... .
-FROM node:24-bookworm-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8 AS builder
+FROM node:26-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214 AS builder
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
 COPY package.json package-lock.json ./
@@ -18,7 +18,7 @@ RUN for v in NEXT_PUBLIC_SITE_URL NEXT_PUBLIC_FIREBASE_API_KEY NEXT_PUBLIC_FIREB
       eval "[ -n \"\${$v}\" ]" || { echo "missing build argument $v" >&2; exit 1; }; done \
  && npm run build && npm prune --omit=dev && rm -rf .next/cache
 
-FROM node:24-bookworm-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8 AS runner
+FROM node:26-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214 AS runner
 WORKDIR /app
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=8080 HOSTNAME=0.0.0.0
 COPY --from=builder --chown=node:node /app/package.json /app/next.config.ts ./
