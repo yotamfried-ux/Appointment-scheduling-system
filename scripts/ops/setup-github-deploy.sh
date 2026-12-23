@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ONE-TIME setup that lets .github/workflows/deploy.yml release to Google Cloud without any stored key. Run it in Cloud Shell as an owner of both projects:
+# ONE-TIME setup that lets .github/workflows/deploy.yml release to Google Cloud without any stored key. Run it in Cloud Shell (or in Git Bash on Windows) as an owner of both projects:
 #   bash scripts/ops/setup-github-deploy.sh
 # Safe to run again: it creates only what is missing. It never prints a secret.
 # Afterwards GitHub can act in Google Cloud ONLY from deploy.yml on the main branch of this one repository.
@@ -15,8 +15,13 @@ POOL=github PROVIDER=tori-deploy ROLE=toriRelease
 SA="tori-deployer@$PROJECT.iam.gserviceaccount.com"
 DB_SECRET=TORI_DB_ADMIN_URL
 KEY_SECRET=PAYMENTS_ENCRYPTION_KEY
+# On Windows gcloud ends its lines with CR LF; a stray CR would end up inside names and addresses.
+gcloud() { command gcloud "$@" | tr -d '\r'; }
 has() { "$@" >/dev/null 2>&1; }
 step() { printf '\n== %s\n' "$1"; }
+
+command -v openssl >/dev/null || { echo "openssl is needed (it comes with Git Bash and with Cloud Shell); nothing was changed"; exit 1; }
+[ -n "$(gcloud auth list --filter=status:ACTIVE --format='value(account)' 2>/dev/null)" ] || { echo "Sign in to Google first: gcloud auth login   (from PowerShell: bash -c \"gcloud auth login\"); nothing was changed"; exit 1; }
 
 step "What is there today (nothing changes yet)"
 gcloud run services describe "$SERVICE" --project="$PROJECT" --region="$REGION" --format='value(status.url)'
