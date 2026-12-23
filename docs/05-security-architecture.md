@@ -1,6 +1,6 @@
 # ארכיטקטורת סייבר ואבטחת מידע
 
-> **2026-12-22:** this document was written before the move to Google Cloud and is kept as a record. Where it says Supabase read Cloud SQL and Identity Platform; where it says Vercel read Cloud Run and Cloud Scheduler. Current facts: [INFRASTRUCTURE.md](../INFRASTRUCTURE.md).
+> **2026-12-23:** the hosting, database and sign-in parts were updated to Google Cloud; the rest is the original plan. Current facts: [INFRASTRUCTURE.md](../INFRASTRUCTURE.md).
 
 > סטטוס: טיוטת תכנון. מסמך זה אינו ייעוץ משפטי. סעיף 10 (ציות בישראל) דורש אימות מול עו"ד פרטיות לפני השקה.
 > **עיקרון מנחה (Engineering-OS `patterns/security`):** אין מערכת "מאובטחת" באופן מוחלט. מדווחים על *כיסוי אימות ופערים שנותרו*, בפורמט: "לא נצפו ממצאים קריטיים/גבוהים בהיקף ASVS/WSTG/CodeQL/SCA/סודות שהורץ ב-revision X; N דרישות לא נבדקו".
@@ -13,13 +13,13 @@
 | Engineering-OS: `templates/saas-platform`, `templates/booking-system`, `docs/architecture-guides/web/multi-tenant-saas.md` | צ'קליסטים: tenant מהסשן בלבד, RLS נבדק, webhook עם חתימה, PII לא בלוגים, rate-limit על זמינות, CSRF, MFA למנהלים |
 | Engineering-OS: `docs/troubleshooting/{database,payments,auth}.md` | RLS בלי policy = חסימה מלאה; anon key בשרת = RLS חל; service_role = עוקף; webhook: raw body + idempotency לפי `event.id` |
 | Engineering-OS: `lessons-learned` (`negative-test-passing-for-the-wrong-reason`, `guard-precondition-weaker-than-the-operation`, `unit-level-contract-passing-while-wiring-violates-it`) | בדיקות אבטחה שלילית חייבות להיכשל מהסיבה הנכונה; שער חלש מהפעולה שהוא שומר = חור; עובר ביחידה ≠ מחובר נכון |
-| Supabase docs (Context7, `/supabase/supabase`) | פונקציות `SECURITY DEFINER` רק ב-schema לא חשוף + `set search_path = ''` + `revoke execute` מ-`anon/authenticated`; `(select auth.uid())` ב-policy; views עם `security_invoker`; policy מגבילה לפי `aal2`; מפתחות publishable/secret; rate-limits ל-Auth |
-| Next.js 16 docs (Context7, `/vercel/next.js`) | Data Access Layer עם `server-only`; בדיקת הרשאה בכל Server Action/Route Handler (IDOR); CSP עם nonce ב-`proxy`; משתני סביבה צד שרת בלבד |
+| PostgreSQL docs (Row Security Policies, `CREATE FUNCTION`) ו-Identity Platform docs | פונקציות `SECURITY DEFINER` רק ב-schema לא חשוף + `set search_path = ''` + `revoke execute` מ-`anon/authenticated`; `(select auth.uid())` ב-policy; views עם `security_invoker`; policy מגבילה לפי `aal2`; rate-limits להתחברות |
+| Next.js 16 docs (Context7) | Data Access Layer עם `server-only`; בדיקת הרשאה בכל Server Action/Route Handler (IDOR); CSP עם nonce ב-`proxy`; משתני סביבה צד שרת בלבד |
 | Resend docs (Context7) | אימות webhook (Svix) על ה-raw body; `idempotencyKey` (תקף 24 שעות); SPF/DKIM אוטומטי, DMARC דורש הגדרה |
 | OWASP ASVS 5.0.0 (מבנה פרקים V1–V17) | מטריצת תחולה בסעיף 9 |
 | חיפוש ציות ישראלי (סעיף 10) | תיקון 13 לחוק הגנת הפרטיות — נכנס לתוקף 14.8.2025 |
 
-> **ביקורת עצמית על התיעוד:** ספריית הידע דקה בנושא אבטחה (דירוג קודם 2/5 ב-`patterns/security`, והפרויקט הקודם רשם זאת). לכן הושלם מתיעוד רשמי עדכני. פרטי API (שמות מפתחות Supabase, פקודות Next 16) **יאומתו מחדש בזמן הכתיבה** — לקח `@supabase/ssr`.
+> **ביקורת עצמית על התיעוד:** ספריית הידע דקה בנושא אבטחה (דירוג קודם 2/5 ב-`patterns/security`, והפרויקט הקודם רשם זאת). לכן הושלם מתיעוד רשמי עדכני. פרטי API (Identity Platform, פקודות Next 16) **יאומתו מחדש בזמן הכתיבה**.
 
 ## 2. נכסים ורגישות מידע
 
@@ -27,23 +27,23 @@
 |---|---|---|
 | פרטי לקוחות קצה (שם, טלפון, אימייל, היסטוריית תורים) | **PII** | חשיפה = נזק פרטיות + שימוש לפישינג |
 | סוג העסק / שם שירות / הערות | **עלול להיות רגיש** | סוג עסק "רפואה" (קיים ברשימה של Project 8): שם שירות או הערה יכולים לחשוף מצב בריאותי ⇒ **מזעור**: לא לכלול שם שירות בנושא אימייל ובהתראות; הערות חופשיות מוצגות רק לבעלים |
-| פרטי הזדהות של בעלי עסק, סשנים, MFA | **סודי** | באחריות Supabase Auth |
-| טוקני Google Calendar (refresh token) | **סודי מאוד** | הצפנה ברמת עמודה / Supabase Vault (לאמת זמינות בזמן המימוש), לא נחשפים בשום endpoint |
-| מפתחות: Supabase secret/service_role, Resend, סוד חתימת טוקנים, `CRON_SECRET`, webhook secrets | **סודי מאוד** | סעיף 5.7 |
+| פרטי הזדהות של בעלי עסק, סשנים, MFA | **סודי** | באחריות Identity Platform |
+| טוקני Google Calendar (refresh token) | **סודי מאוד** | אין סנכרון יומן (D23). אם ייבנה: הצפנה ברמת עמודה, לא נחשפים בשום endpoint |
+| מפתחות: כתובות המסד (`CLOUD_SQL_DATABASE_URL`, `SERVICE_DATABASE_URL`), `PAYMENTS_ENCRYPTION_KEY`, Resend, סוד חתימת טוקנים, `CRON_SECRET`, webhook secrets | **סודי מאוד** | סעיף 5.7 |
 | מצב מנוי והרשאות (entitlements) | **שלמות קריטית** | זיוף = שימוש חינם; נקבע רק מ-webhook מאומת |
 | מדיניות וטקסטי עסק | רגיל | נתון ל-XSS אם מוצג לא נכון |
 | `audit_log`, `appointment_transitions` | **שלמות** | append-only |
-| קוד מקור, CI, סביבת Vercel | תשתית | שרשרת אספקה |
+| קוד מקור, CI, סביבת Google Cloud | תשתית | שרשרת אספקה |
 
 ## 3. תרשים אמון ופני התקפה
 
 ```
 [גולש/בוט]──(1)──► דפי הזמנה ציבוריים + Route Handlers  ──► DB דרך מודול ציבורי צר (RPC/service)
-[בעל עסק]──(2)──► Dashboard (Supabase Auth cookie) ──► DAL (user-scoped client + RLS) ──► Postgres
+[בעל עסק]──(2)──► Dashboard (Identity Platform session cookie) ──► DAL (tori_app + RLS) ──► Postgres
 [Resend / ספק חיוב]──(3)──► Webhooks (חתימה + idempotency)
-[Vercel Cron / pg_cron]──(4)──► /api/jobs/* (CRON_SECRET)
+[Cloud Scheduler]──(4)──► /api/jobs/* (CRON_SECRET)
 [Google]◄─(5)─► OAuth + Calendar API
-[מפתחים/CI]──(6)──► GitHub ► Actions ► Vercel ► Supabase (migrations)
+[מפתחים/CI]──(6)──► GitHub ► Actions ► Cloud SQL (migrations) ► Cloud Run
 [תמיכה/Admin]──(7)──► Back-office (MFA + audit)
 ```
 
@@ -75,36 +75,36 @@
 
 ## 5. בקרות מפורטות
 
-### 5.1 מודל גישה לנתונים ו-RLS (Supabase)
+### 5.1 מודל גישה לנתונים ו-RLS (Cloud SQL)
 - **שני נתיבים בלבד:**
-  1. *נתיב בעלים/צוות:* קוד שרת (DAL, `import 'server-only'`) יוצר Supabase client **בהקשר המשתמש** (publishable key + JWT מה-cookie) ⇒ RLS חל תמיד.
-  2. *נתיב ציבורי/מערכת:* מודול אחד `platform/system-db` (המפתח הסודי/service role) המשמש רק להזמנה ציבורית, jobs, webhooks. נאכף ב-lint (`no-restricted-imports`) וב-CI: אסור לייבא אותו מ-`app/(dashboard)` או מרכיבי client. ה-bundle נסרק שאין בו מפתח סודי (SEC-04).
+  1. *נתיב בעלים/צוות:* קוד שרת (DAL, `import 'server-only'`) מתחבר בתפקיד `tori_app` **בהקשר המשתמש** (הזהות מה-cookie המאומת) ⇒ RLS חל תמיד.
+  2. *נתיב ציבורי/מערכת:* מודול אחד `platform/system-db` (תפקיד `tori_service`, `SERVICE_DATABASE_URL`) המשמש רק להזמנה ציבורית, jobs, webhooks. נאכף ב-lint (`no-restricted-imports`) וב-CI: אסור לייבא אותו מ-`app/(dashboard)` או מרכיבי client. ה-bundle נסרק שאין בו מפתח סודי (SEC-04).
 - `anon`: **`revoke all` על כל הטבלאות** בסכמה `public` (גם אם יש RLS); `alter default privileges … revoke` על טבלאות ופונקציות חדשות כך שטעות של "שכחתי" לא פותחת דבר.
-- RLS: `enable` **ו-`force`** בכל טבלה; policy `to authenticated`; שימוש ב-`(select auth.uid())` (ביצועים); בדיקת חברות (membership) דרך פונקציית עזר `private.is_member(business_id, min_role)` — `security definer`, `set search_path = ''`, בסכמה `private` שאינה חשופה ב-Data API, עם `revoke execute … from public, anon, authenticated` ומתן הרשאה רק היכן שנדרש.
+- RLS: `enable` **ו-`force`** בכל טבלה; policy `to authenticated`; שימוש ב-`(select auth.uid())` (ביצועים); בדיקת חברות (membership) דרך פונקציית עזר `private.is_member(business_id, min_role)` — `security definer`, `set search_path = ''`, בסכמה `private`, עם `revoke execute … from public, anon, authenticated` ומתן הרשאה רק היכן שנדרש.
 - **התפקיד אינו נשמר ב-JWT claims** אלא נבדק מול `business_members` — כך הסרת איש צוות נכנסת לתוקף מיד ולא בפקיעת הטוקן.
 - Views: `with (security_invoker = true)`. אסור `security definer` views.
-- Realtime: ערוצים פרטיים בלבד, עם אישור; `postgres_changes` מכבד RLS (לדרוש policy select).
+- חיווי חי: polling בלבד (D20); אין ערוץ Realtime ואין חיבור ישיר מהדפדפן למסד.
 - Storage (לוגו וכו', עתידי): bucket פרטי כברירת מחדל, policy לפי `business_id`, הגבלת סוג/גודל, סריקה.
 - פעולות רגישות (שינוי חיוב, מחיקת חשבון, ייצוא): policy `restrictive` / בדיקה שרתית ל-`aal2` כשהמשתמש רשם MFA; אחרת re-authentication טרי.
-- **schema-lint ב-CI (חוסם merge):** כל טבלה ב-`public` עם RLS+force; אין grant ל-anon; כל פונקציה `security definer` עם `search_path` נעול ו-execute מוגבל ובסכמה לא חשופה; אין view בלי `security_invoker`; לכל טבלה עם `business_id` יש אינדקס מוביל. בנוסף: `Supabase get_advisors (security)` אחרי כל DDL.
+- **schema-lint ב-CI (חוסם merge):** כל טבלה ב-`public` עם RLS+force; אין grant ל-anon; כל פונקציה `security definer` עם `search_path` נעול ו-execute מוגבל ובסכמה לא חשופה; אין view בלי `security_invoker`; לכל טבלה עם `business_id` יש אינדקס מוביל. אותה בדיקה (`private.lint_violations()`) רצה גם על המסד החי בכל פריסה.
 - בדיקות pgTAP לכל policy: חבר / לא-חבר / חבר שהוסר / anon / עסק אחר; **בקרה שלילית**: policy הושבת זמנית ⇒ הבדיקה נכשלת על "דליפת שורות" ולא על שגיאה אחרת.
 
 ### 5.2 אימות וסשנים (בעלי עסק)
-- Supabase Auth; אימייל מאומת לפני פרסום קישור הזמנה; סיסמה: אורך מינימלי 12, בדיקת סיסמאות שדלפו (אם זמין בתכנית — לאמת), אין חוקי הרכב מגבילים.
+- Identity Platform; אימייל מאומת לפני פרסום קישור הזמנה; סיסמה: אורך מינימלי 12, בדיקת סיסמאות שדלפו (אם זמין בתכנית — לאמת), אין חוקי הרכב מגבילים.
 - **MFA (TOTP)** לבעלים: זמין מהיום הראשון; נדרש לפעולות רגישות; חובה לאדמינים.
 - הגדרות Auth להקשחה: תוקף OTP/קישור קצר, rate-limits מוגדרים במפורש (`rate_limit_*`), **רשימת redirect URLs מדויקת** (ללא wildcards), נעילה/השהיה אחרי כשלונות, הודעות אחידות (אין enumeration — ACC-02).
-- Cookies בלבד (`@supabase/ssr`, בדיקת גרסה מול תיעוד עדכני לפני התקנה), `HttpOnly; Secure; SameSite=Lax`; **אין טוקנים ב-localStorage**; התנתקות מבטלת סשן; שינוי סיסמה/אימייל מבטל סשנים אחרים והודעה לכתובת הישנה.
+- Cookies בלבד (`tori_session`, cookie חתום של Identity Platform, 5 ימים, נבדק מול ביטול), `HttpOnly; Secure; SameSite=Lax`; **אין טוקנים ב-localStorage**; התנתקות מבטלת סשן; שינוי סיסמה/אימייל מבטל סשנים אחרים והודעה לכתובת הישנה.
 - רישום כניסות (`login_audit`), התראה על כניסה ממכשיר חדש (P2).
 
 ### 5.3 קישורי לקוח (capability tokens) — **שינוי חשוב מ-Project 8**
 ב-Project 8 אישור הגעה וקבלת הצעת המתנה היו `GET` שמבצע פעולה. סורקי אימייל (Defender, Gmail, Apple Mail Privacy) ותצוגות מקדימות מבקרים בקישורים ו"מאשרים" בשם הלקוח.
 - קישור במייל ⇒ `GET` מציג דף אישור (ללא שינוי מצב) ⇒ לחיצה על כפתור ⇒ `POST` עם CSRF/nonce.
 - טוקן: HMAC-SHA256 על `{appointment_id, scope, exp, jti}`; `kid` לסבב מפתחות; השוואה בזמן קבוע; scope מצומצם (`view|cancel|confirm|accept_offer`); פעולות הרסניות חד-פעמיות (`jti` נשמר ב-DB, מתבטל בשימוש); תוקף קצר ביחס לפעולה (הצעת המתנה = לפי הפקיעה שלה).
-- `Referrer-Policy: no-referrer` ו-`Cache-Control: no-store` בדפי הטוקן; הטוקן לא נרשם בלוגים (מסנן ב-Vercel Log Drains/pino).
+- `Referrer-Policy: no-referrer` ו-`Cache-Control: no-store` בדפי הטוקן; הטוקן לא נרשם בלוגים (גם לא ב-Cloud Logging).
 - אין חשיפת מידע על תורים אחרים; תגובות שגיאה אחידות (403 כללי).
 
 ### 5.4 הגנת ממשק הזמנה ציבורי מפני ניצול
-- **Rate limiting** שכבתי: Vercel Firewall (rate rule לנתיבי `/api/public/*`) + מגביל אפליקטיבי לפי IP + טלפון + אימייל + עסק (ספרייה כ-`@upstash/ratelimit` או טבלת מונים ב-DB — להחלטה). הגבלות שונות לקריאה (זמינות) לעומת כתיבה (הזמנה, המתנה).
+- **Rate limiting** מגביל אפליקטיבי עם מונים ב-Postgres (`public_rate_limit`), לפי IP + טלפון + אימייל + עסק. אין כרגע שכבת WAF לפני השירות. הגבלות שונות לקריאה (זמינות) לעומת כתיבה (הזמנה, המתנה).
 - **Turnstile / CAPTCHA אדפטיבי** בהזמנה והמתנה רק כשיש סיגנל חשד (מהירות, IP נדיר, כשלונות).
 - **Email bombing:** ההזמנה שולחת מייל לכתובת שהוזנה ע"י אלמוני. הגנה: מגבלת מיילים לכתובת ליום; מייל האישור ניטרלי (ללא תוכן שיווקי/קישורי חיצוני); קישור "זו לא אני" שמבטל וסופר לחסימה; אימות אימייל אופציונלי לעסקים רגישים.
 - **Slot hoarding:** החזקות (`slot_holds`) מוגבלות לכמות ל-IP/טלפון ובתוקף קצר.
@@ -113,7 +113,7 @@
 
 ### 5.5 קלט, פלט וצד לקוח (ASVS V1–V3)
 - **Zod בגבול כל endpoint** (params, query, headers, body), `strict` ל-mass-assignment; סכמות משותפות client/server.
-- שאילתות: Supabase client/RPC עם פרמטרים בלבד; אין חיבור מחרוזות SQL; RPC מקבלים טיפוסים מוגדרים.
+- שאילתות: `lib/db` ו-RPC עם פרמטרים בלבד; אין חיבור מחרוזות SQL; RPC מקבלים טיפוסים מוגדרים.
 - **XSS:** React escape כברירת מחדל; אין `dangerouslySetInnerHTML` (ESLint חוסם) למעט עטיפה מבוקרת; טקסטי מדיניות הם טקסט, לא HTML; תוכן משתמש באימייל מוצג דרך React Email (escape).
 - **CSP עם nonce** דרך `proxy` (Next 16) — `default-src 'self'`, `script-src 'self' 'nonce-…' 'strict-dynamic'`, `object-src 'none'`, `base-uri 'self'`, `form-action 'self'`, `frame-ancestors 'none'` (דף הטמעה עתידי = נתיב נפרד עם allowlist), `upgrade-insecure-requests`. בנוסף: HSTS (כולל preload אחרי בדיקה), `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy` מצומצם.
 - **CSRF:** Server Actions מגינים לפי Origin; Route Handlers שמשנים מצב — בדיקת `Origin`/`Sec-Fetch-Site` + SameSite; CORS סגור כברירת מחדל.
@@ -127,16 +127,16 @@
 - תפקידים: `owner > admin > staff`; staff רואה רק יומן אישי; מטריצת הרשאות אחת בקוד ובתיעוד, נבדקת אוטומטית.
 
 ### 5.7 סודות, מפתחות וסביבות
-- מפתחות Supabase: להעדיף **publishable/secret** (אם הפרויקט תומך; אחרת anon/service_role הישנים) — לאמת בתיעוד בזמן ההקמה. המפתח הסודי **רק** ב-env צד שרת של Vercel (מסומן Sensitive), לעולם לא `NEXT_PUBLIC_*`.
-- הפרדת סביבות: Production / Preview / Development, **כל אחת עם פרויקט/branch Supabase נפרד, דומיין שולח נפרד ומפתחות Resend נפרדים**. Preview לעולם לא מדבר עם DB ייצור (OPS-08). נתוני בדיקה סינתטיים בלבד (אין נתוני ייצור ב-QA).
+- כתובות המסד והמפתחות הסודיים: **רק** ב-Secret Manager, ומשם ל-Cloud Run כמשתני צד שרת; לעולם לא `NEXT_PUBLIC_*`.
+- הפרדת סביבות: Production / Preview / Development, **כל אחת עם מסד נפרד, דומיין שולח נפרד ומפתחות Resend נפרדים**. Preview לעולם לא מדבר עם DB ייצור (OPS-08). נתוני בדיקה סינתטיים בלבד (אין נתוני ייצור ב-QA).
 - סודות אפליקציה: `TOKEN_SIGNING_KEYS` (עם `kid`), `CRON_SECRET`, `RESEND_WEBHOOK_SECRET`, סוד webhook חיוב. סבב מתוכנן (פעמיים בשנה) ו**מיידי** לאחר חשד; runbook בסעיף 11.
 - Gitleaks: pre-commit + CI על כל ההיסטוריה (סריקת working-tree בלבד אינה מוכיחה היסטוריה נקייה). סוד שזוהה = **ביטול וסבב**, לא מחיקה מהקובץ.
-- `.env*` ב-.gitignore; `.env.example` ללא ערכים; Vercel Environment Variables בלבד.
+- `.env*` ב-.gitignore; `.env.example` ללא ערכים; ערכים אמיתיים ב-Secret Manager בלבד.
 
 ### 5.8 Webhooks ו-Jobs
 - **Resend:** `POST /api/webhooks/resend` קורא `await req.text()` (raw body), מאמת חתימה (Svix: `svix-id/timestamp/signature`) עם `RESEND_WEBHOOK_SECRET` **לפני** כל פירסור; חלון timestamp (דחיית replay); idempotency לפי `svix-id`; מחזיר 2xx מהר ומעבד אסינכרונית; מעדכן `notification_log` ו-`suppressions` (bounce/complaint).
 - **ספק חיוב:** אותו דפוס; מצב מנוי נקבע **רק** מ-webhook מאומת ב-`billing_events(event_id unique)`; סדר לפי `occurred_at`.
-- **Jobs:** `/api/jobs/*` דורשים `Authorization: Bearer $CRON_SECRET` (Vercel Cron) או סוד ייעודי ל-pg_cron/pg_net; השוואה בזמן קבוע; ללא הרשאה ⇒ 404 (לא חושפים קיום); נעילה (`job_runs` + advisory lock); לוג ריצה.
+- **Jobs:** `/api/jobs/*` דורשים `Authorization: Bearer $CRON_SECRET` (Cloud Scheduler); השוואה בזמן קבוע; ללא הרשאה ⇒ 401; נעילה (`job_runs` + advisory lock); לוג ריצה.
 - כל קריאה יוצאת (Google, Resend, חיוב) עם timeout, retry מוגבל, ללא רישום גוף בקשה עם PII.
 
 ### 5.9 Google Calendar (OAuth)
@@ -153,7 +153,7 @@
 
 ### 5.12 הגנת מידע ופרטיות בתכנון
 - **מזעור:** אוספים שם + טלפון (אימייל אופציונלי); אין ת.ז./תאריך לידה; הערות חופשיות מסומנות ככאלה שעלולות להיות רגישות.
-- **הצפנה:** TLS בכל מקום (HSTS); במנוחה — הצפנת Supabase; טוקנים חיצוניים בהצפנת עמודה.
+- **הצפנה:** TLS בכל מקום (HSTS); במנוחה — הצפנת Cloud SQL; טוקנים חיצוניים בהצפנת עמודה.
 - **שמירה ומחיקה:** מדיניות retention מוגדרת (להחלטה): למשל PII של לקוח קצה X חודשים אחרי פעילות אחרונה ⇒ אנונימיזציה אוטומטית; `login_audit` 12 חודשים; `audit_log` לפי חובה; ייצוא ומחיקה לבעל עסק (ACC-09) ומחיקת לקוח קצה (CMP-02).
 - **לוגים:** מסננים ל-PII (טלפון/אימייל/שם/טוקנים); `request_id` ו-`business_id` בלבד.
 - **גיבויים:** PITR + תרגיל שחזור לפני השקה (OPS-07); גיבויים נחשבים גם הם מחזיקי PII — נכללים במדיניות שמירה.
@@ -192,19 +192,19 @@
 
 ## 7. שרשרת אספקה ו-CI/CD (NIST SSDF 1.1)
 
-- **Dependencies:** `package-lock` מחייב; `npm ci`; **OSV-Scanner** + `npm audit` ב-CI; Dependabot/Renovate עם סקירה; גרסאות מוצמדות; בדיקת תיעוד עדכני + `tsc --noEmit` אחרי כל התקנה (לקח `@supabase/ssr`).
+- **Dependencies:** `package-lock` מחייב; `npm ci`; **OSV-Scanner** + `npm audit` ב-CI; Dependabot/Renovate עם סקירה; גרסאות מוצמדות; בדיקת תיעוד עדכני + `tsc --noEmit` אחרי כל התקנה.
 - **סריקות:** CodeQL (SAST, JS/TS), Trivy (`fs` + config/IaC), Gitleaks (היסטוריה מלאה), OpenSSF Scorecard (רבעוני). תוצאות מנותחות; ממצא Critical/High חוסם merge.
 - **GitHub Actions:** `permissions:` מינימליים (read-only כברירת מחדל), פעולות צד שלישי מוצמדות ל-commit SHA, אין סודות ל-PR מ-forks, `pull_request_target` אסור ללא סקירה, Environments עם אישור ידני לייצור.
-- **Branch protection:** PR חובה, CI ירוק חובה, **CODEOWNERS** על `supabase/migrations/**`, `**/policies/**`, `.github/workflows/**`, `proxy.ts`/headers — כל שינוי אבטחתי נסקר.
-- **מיגרציות:** forward-only, נבדקות על Supabase branch לפני merge, מריצות schema-lint + advisors.
-- **Vercel:** Deployment Protection ל-Preview, סודות Sensitive, Firewall/WAF ו-Attack Challenge Mode זמינים כ-kill switch, Log Drain עם redaction.
+- **Branch protection:** PR חובה, CI ירוק חובה, **CODEOWNERS** על `db/migrations/**`, `.github/workflows/**`, `proxy.ts`/headers — כל שינוי אבטחתי נסקר.
+- **מיגרציות:** forward-only, נבדקות על PostgreSQL אמיתי ב-CI לפני merge, מריצות schema-lint; גיבוי לפני כל החלה על המסד החי.
+- **Google Cloud:** GitHub נכנס בלי מפתח שמור (Workload Identity, רק `deploy.yml` על `main`); סודות ב-Secret Manager; גרסה חדשה מקבלת תעבורה רק אחרי בדיקות; השהיית Cloud Scheduler כ-kill switch למשימות.
 - **כלי AI/סקילים:** לפי Engineering-OS — לבדוק סקריפטים של skills/MCP צד שלישי לפני הרצה; הרשאות קונקטורים מינימליות; **הפרויקט לא ישלח נתוני לקוחות אמיתיים לשום מודל/כלי**; פלט Claude Security (בטא) הוא קלט ראיה בלבד.
 
 ## 8. תצפית, זיהוי ותגובה
 
 - **אירועי אבטחה שנרשמים:** כשלי התחברות, MFA, החלפת סיסמה/אימייל, ניסיונות טוקן שגויים/חוזרים, חריגות rate-limit, כשלי חתימת webhook, פעולות admin, שינוי entitlements, מחיקות/ייצוא נתונים.
 - `audit_log` append-only (`revoke update, delete`), עם `actor`, `action`, `target`, `request_id`.
-- התראות: קפיצה בכשלי חתימה/התחברות, 5xx, jobs שלא רצו, שגיאות RLS חריגות (Supabase logs), עלייה חדה בשליחת מיילים.
+- התראות: קפיצה בכשלי חתימה/התחברות, 5xx, jobs שלא רצו, שגיאות RLS חריגות (לוג המסד), עלייה חדה בשליחת מיילים.
 - **Kill switches (feature flags):** השבתת הזמנה ציבורית, השבתת שליחת מיילים, השעיית עסק, מצב תחזוקה.
 
 ## 9. מטריצת תחולה ASVS 5.0.0 (תכנון; סטטוס = NOT TESTED עד הוכחה)
@@ -216,11 +216,11 @@
 | V3 | Web Frontend Security | כן | CSP, headers, cookies | בדיקת headers אוטומטית, ZAP |
 | V4 | API & Web Service | כן | 5.4, 5.5, 5.8 | contract tests, ZAP API |
 | V5 | File Handling | חלקי (עתידי: לוגו) | Storage policies | יבדק כשיתווסף |
-| V6 | Authentication | כן | 5.2 (Supabase Auth, MFA) | WSTG-ATHN, בדיקות ידניות |
+| V6 | Authentication | כן | 5.2 (Identity Platform, MFA) | WSTG-ATHN, בדיקות ידניות |
 | V7 | Session Management | כן | cookies, ביטול סשן | WSTG-SESS |
 | V8 | Authorization | **כן (קריטי)** | 5.1, 5.6, מטריצת הרשאות | pgTAP + E2E אנונימי/A/B/הוסר/admin |
 | V9 | Self-contained Tokens | כן | טוקני לקוח (5.3) | unit + fuzz + replay |
-| V10 | OAuth & OIDC | כן (Google, Supabase) | 5.9 | WSTG + ידני |
+| V10 | OAuth & OIDC | כן (Identity Platform) | 5.9 | WSTG + ידני |
 | V11 | Cryptography | כן | HMAC, הצפנת עמודה, סבב מפתחות | סקירת קוד + unit |
 | V12 | Secure Communication | כן | TLS/HSTS | בדיקת SSL Labs/headers |
 | V13 | Configuration | כן | 5.7, env scoping | Trivy config, סקירה |
@@ -233,25 +233,25 @@
 
 - **תיקון 13 לחוק הגנת הפרטיות** נכנס לתוקף ב-14.8.2025 (לפי סיכומים משפטיים שנמצאו; לא נקרא נוסח החוק עצמו): הגבלה משמעותית של חובת רישום מאגרים, הרחבת חובת מינוי ממונה אבטחת מידע, חובת ממונה הגנת פרטיות במקרים מסוימים, והרחבת סמכויות אכיפה ועיצומים כספיים. **מעבדי מידע (טכנולוגיה) הוגדרו כ"מחזיקים" עם חובות ישירות.**
 - **תקנות אבטחת מידע (2017)** — מחייבות רמת אבטחה לפי רגישות המאגר ומספר נושאי המידע. *לא נבדקו בסשן זה — לבדוק מול עו"ד.*
-- מה נדרש ממנו כמפעיל פלטפורמה (חשד ל"בעל מאגר" ביחס לבעלי עסקים, "מחזיק" ביחס ללקוחות הקצה): הסכם עיבוד מידע (DPA) ללקוחות העסקיים; מדיניות פרטיות ותנאים (קיימים ב-Project 8, יעודכנו); נוהל אירוע אבטחה והודעה לרשות; מיפוי מעבדי משנה — **Supabase, Vercel, Resend, ספק חיוב, Google** — והסכמי עיבוד מולם.
-- **מיקום נתונים והעברה בינלאומית:** Supabase `eu-central-1` (פרנקפורט); Vercel — לקבע region של פונקציות לאירופה; להעריך העברת נתונים מחוץ לישראל מול הדרישות (האיחוד האירופי מוכר כמספק הגנה הולמת — **לאמת**).
+- מה נדרש ממנו כמפעיל פלטפורמה (חשד ל"בעל מאגר" ביחס לבעלי עסקים, "מחזיק" ביחס ללקוחות הקצה): הסכם עיבוד מידע (DPA) ללקוחות העסקיים; מדיניות פרטיות ותנאים (קיימים ב-Project 8, יעודכנו); נוהל אירוע אבטחה והודעה לרשות; מיפוי מעבדי משנה — **Google Cloud, Resend, ספק חיוב** (הרשימה המחייבת: [processors-and-transfers](legal/processors-and-transfers.md)) — והסכמי עיבוד מולם.
+- **מיקום נתונים והעברה בינלאומית:** Cloud Run ב-`us-central1` (ארה"ב); אזור Cloud SQL לפי [processors-and-transfers](legal/processors-and-transfers.md); בסיס ההעברה מחוץ לישראל דורש אישור עו"ד.
 - **סוג עסק "רפואה":** ייתכן מידע רגיש במיוחד; ייעוץ משפטי לפני שמאפשרים קטגוריה זו, או הגבלה (ללא הערות חופשיות, ללא שם שירות במייל).
 - **נגישות** (תקנות שוויון זכויות לאנשים עם מוגבלות — נגישות שירות): הצהרת נגישות, WCAG AA (CMP-04).
 - **דיוור:** הודעות שירות מול דיוור שיווקי (חוק התקשורת, "חוק הספאם") — הסכמה מתועדת ל-re-engagement.
 
 ## 11. תגובה לאירועים (Runbook מצומצם)
 
-1. **זיהוי וריסון:** kill switch רלוונטי; Vercel Attack Challenge Mode אם התקפה.
-2. **סבב סודות:** רשימה מרוכזת (Supabase secret key, Resend, `TOKEN_SIGNING_KEYS` — הוספת `kid` חדש ושמירת הישן לאימות בלבד, `CRON_SECRET`, webhooks, Google OAuth client); סדר פעולות מתועד.
+1. **זיהוי וריסון:** kill switch רלוונטי; השהיית Cloud Scheduler, השעיית עסק, או חזרה לגרסה קודמת ב-Cloud Run (`docs/runbooks/release-and-rollback.md`).
+2. **סבב סודות:** רשימה מרוכזת (סיסמאות המסד, `PAYMENTS_ENCRYPTION_KEY`, Resend, `BOOKING_TOKEN_SECRET` — הישן נשמר ב-`BOOKING_TOKEN_SECRET_PREVIOUS` לאימות בלבד, `CRON_SECRET`, webhooks, Google OAuth client); סדר פעולות מתועד.
 3. **ביטול סשנים וטוקנים:** `signOut` גלובלי; ביטול `jti`.
-4. **הערכת היקף:** `audit_log`, Supabase/Vercel logs (ללא העתקת PII לכלים חיצוניים).
+4. **הערכת היקף:** `audit_log`, Cloud Logging ולוג המסד (ללא העתקת PII לכלים חיצוניים).
 5. **הודעה:** לבעלי עסקים מושפעים ולרשות לפי דין (לאימות משפטי).
 6. **Post-mortem + בדיקת regression** ברמה הנמוכה ביותר שמשחזרת את הבאג (Engineering-OS), ועדכון קטלוג התרחישים.
 
 ## 12. תוכנית אימות אבטחה (תבנית Engineering-OS)
 
 1. **סטטי:** CodeQL, ESLint-security + כללי ארכיטקטורה, Trivy, OSV, Gitleaks (היסטוריה).
-2. **DB:** pgTAP לכל policy, schema-lint, Supabase advisors (security+performance).
+2. **DB:** pgTAP לכל policy, schema-lint (`private.lint_violations()`).
 3. **דינמי:** ZAP baseline/API scan על **Preview** עם הקשר מאומת (בעלים A, בעלים B); תרחישי WSTG: IDNT, ATHN, ATHZ, SESS, INPV, ERRH, CRYP, BUSL, CLNT, APIT, CONF.
 4. **מטריצת הרשאות ידנית/אוטומטית:** אנונימי · לקוח עם טוקן · בעלים A · בעלים B · staff · חבר שהוסר · טוקן פג · admin.
 5. **הזרקת תקלה:** חתימת webhook שגויה, replay, ספק נופל, DB לא זמין.
@@ -263,7 +263,7 @@
 
 | שלב | בקרות שנכנסות |
 |---|---|
-| 0 הקמה | Gitleaks+pre-commit, CodeQL, OSV, Trivy, Dependabot, branch protection+CODEOWNERS, Actions מוצמדות, env scoping, headers+CSP בסיס, lint ארכיטקטוני, Vercel Deployment Protection |
+| 0 הקמה | Gitleaks+pre-commit, CodeQL, OSV, Trivy, Dependabot, branch protection+CODEOWNERS, Actions מוצמדות, env scoping, headers+CSP בסיס, lint ארכיטקטוני |
 | 1 Design System | מנגנון escape/רכיבי טקסט בטוחים, אזהרות מעבר לקישור חיצוני |
 | 2 DB+Auth+Tenancy | שני נתיבי גישה, RLS+force, default privileges, schema-lint, pgTAP, Auth hardening, MFA, DAL, audit_log, redaction בלוגים |
 | 3–4 זמינות + הזמנה | Zod, rate-limit, Turnstile, טוקני לקוח (GET→POST), email bombing, holds מוגבלים, Idempotency-Key |
@@ -277,7 +277,7 @@
 
 ## 14. החלטות פתוחות (אבטחה)
 
-1. **Rate limiting:** Upstash Redis (חיצוני, ספק נוסף) או מונים ב-Postgres (פשוט יותר, פחות מהיר)? המלצה: להתחיל ב-Vercel Firewall + טבלת מונים, ולעבור ל-Redis רק אם יידרש.
+1. **Rate limiting:** הוחלט: מונים ב-Postgres. שכבת WAF (Cloud Armor) תישקל אם יידרש.
 2. **CAPTCHA:** Cloudflare Turnstile (המלצה, ללא חיכוך) — אישור?
 3. **MFA:** חובה לבעלים מיום ראשון או רק לפעולות רגישות? (המלצה: מומלץ + נדרש לפעולות רגישות; חובה לאדמינים.)
 4. **Retention:** תקופות שמירה ל-PII של לקוחות קצה ולרשומות (הצעה: 24 חודשים מפעילות אחרונה לפני אנונימיזציה).
@@ -290,7 +290,7 @@
 
 - OWASP ASVS 5.0.0 — https://github.com/OWASP/ASVS/tree/v5.0.0/5.0/en
 - OWASP WSTG 4.2, NIST SSDF 1.1 — כפי שמפורט ב-`Engineering-OS/patterns/security/README.md`
-- Supabase — Row Level Security, Database Functions, Auth Rate Limits (דרך Context7 `/supabase/supabase`)
-- Next.js 16 — Data Security, Authentication, Content Security Policy (דרך Context7 `/vercel/next.js`)
+- PostgreSQL — Row Security Policies, Functions; Google Identity Platform
+- Next.js 16 — Data Security, Authentication, Content Security Policy (דרך Context7)
 - Resend — Webhooks (Svix), Idempotency Keys, Domains/DMARC (דרך Context7 `/websites/resend`)
 - סיכומי תיקון 13 לחוק הגנת הפרטיות — [Pearl Cohen](https://www.pearlcohen.com/the-knesset-enacted-a-key-amendment-to-the-israeli-protection-of-privacy-law-summery-version/), [DLA Piper – Data Protection in Israel](https://www.dlapiperdataprotection.com/?c=IL), [Goldfarb](https://goldfarb.com/amendment-13-to-the-israeli-privacy-protection-law)

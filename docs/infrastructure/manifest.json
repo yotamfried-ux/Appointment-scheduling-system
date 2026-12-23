@@ -2,7 +2,7 @@
   "schema_version": "1.0.0",
   "project_name": "Appointment-scheduling-system (Tori)",
   "repository": "yotamfried-ux/Appointment-scheduling-system",
-  "last_verified": "2026-12-11",
+  "last_verified": "2026-12-23",
   "classification": "MIGRATED",
   "gcp_project_ids": [
     "tori-appointments-d2r",
@@ -43,7 +43,7 @@
       "layer": "CI/CD",
       "name": "GitHub Actions",
       "resource": ".github/workflows/deploy.yml, ci.yml; cloudbuild.yaml is the emergency path",
-      "status": "CONFIGURED_NOT_RUN"
+      "status": "ACTIVE"
     }
   ],
   "retired_providers": [
@@ -80,9 +80,8 @@
     "gcloud secrets list --project=tori-appointments-d2r"
   ],
   "unresolved_questions": [
-    "Custom domain cutover (turim.d2ryf.com) and removal of transitional SUPABASE_* env vars.",
-    "Stage 17 migrations 20261222000000, 20261222010000, 20261222020000 and 20261222030000 are applied by the first run of deploy.yml.",
-    "Existence of the Cloud Scheduler jobs (docs/runbooks/jobs.md), including payments, is not verified from the repository."
+    "Owner: disconnect and delete the Vercel project (still builds on every merge), delete old SUPABASE_* secrets from Secret Manager if any, delete the old Supabase project after a backup. The Cloud Run service itself has none of their settings (2026-12-23).",
+    "Six Cloud Scheduler jobs are active (reported by the owner, 2026-12-23); delivery of a real e-mail is not tested."
   ],
   "optional_env_vars": [
     "SUMIT_COMPANY_ID",
