@@ -1,6 +1,6 @@
 # קטלוג תרחישים — תכנון מראש למערכת הזמנת תורים SaaS
 
-> **2026-12-22:** this document was written before the move to Google Cloud and is kept as a record. Where it says Supabase read Cloud SQL and Identity Platform; where it says Vercel read Cloud Run and Cloud Scheduler. Current facts: [INFRASTRUCTURE.md](../INFRASTRUCTURE.md).
+> **2026-12-23:** hosting, database and sign-in were updated to Google Cloud. Current facts: [INFRASTRUCTURE.md](../INFRASTRUCTURE.md).
 
 > מטרה: לגלות מראש מה יכול לקרות במערכת מהסוג הזה (כולל מקרי קצה ותקלות), ולתרגם כל תרחיש ל**החלטת תכנון** ול**ראיה שנדרשת**.
 > שיטה (מתוך Engineering-OS: `patterns/testing/project-qualification.md`, `evidence-and-simulation.md`, `templates/booking-system`, `patterns/integrations/calendar` — Booking State Machine, `docs/troubleshooting/{database,payments,realtime}.md`):
@@ -18,7 +18,7 @@
 
 | שחקן | תיאור | שכבת גישה |
 |---|---|---|
-| **בעל עסק (Owner)** | יוצר ומנהל עסק, משלם מנוי | Supabase Auth + RLS |
+| **בעל עסק (Owner)** | יוצר ומנהל עסק, משלם מנוי | Identity Platform + RLS |
 | **איש צוות (Staff)** 🔶 | נותן שירות, רואה יומן אישי | Auth + תפקיד |
 | **לקוח קצה (Customer)** | מזמין בלי חשבון | טוקן חתום, שרת בלבד |
 | **אורח עוין (Abuser)** | בוט, סורק slugs, ספאם, ניסיון דליפה | ציבורי |
@@ -53,7 +53,7 @@
 | ACC-02 | מייל/טלפון קיימים | הודעה ברורה, בלי לחשוף אם החשבון קיים (מניעת enumeration) | תגובה אחידה + rate-limit | U,X | P0 |
 | ACC-03 | פורמט טלפון ישראלי (050-…, +972, רווחים, מקפים) | נרמול ל-E.164, דחייה של מספר לא תקין | ספרייה אחת (libphonenumber) בשרת ובלקוח | U | P1 |
 | ACC-04 | אימות אימייל לא הושלם | אפשר להיכנס לאונבורדינג, לא לפרסם קישור הזמנה | דגל `published_at` | I,E | P1 |
-| ACC-05 | שכחתי סיסמה / magic link פג | תהליך שחזור; טוקן חד-פעמי | Supabase Auth, תבניות בעברית | E | P1 |
+| ACC-05 | שכחתי סיסמה / magic link פג | תהליך שחזור; טוקן חד-פעמי | Identity Platform, תבניות בעברית | E | P1 |
 | ACC-06 | Slug תפוס / שמור (`admin`, `api`, `login`…) / עברית באותיות | הצעת חלופות; slug ASCII-בטוח + שם תצוגה בעברית | רשימת reserved, unique index (lower) | U,D | P1 |
 | ACC-07 | שינוי slug | קישורים ישנים ממשיכים לעבוד (301) | `slug_redirects` + בדיקת שרשראות/מעגלים | I | P1 |
 | ACC-08 | התאמה אישית של אונבורדינג: נטש באמצע | חזרה לאותו שלב; העסק לא מפורסם | `onboarding_state` | E,S | P2 |
@@ -150,7 +150,7 @@
 | WLT-04 | הלקוח קיבל, אבל בינתיים הסלוט הוזמן ידנית | "הסלוט כבר לא פנוי" + חזרה לרשימה | | I | P0 |
 | WLT-05 | ממתין שכבר הזמין תור חלופי | מוסר/מושהה אוטומטית | | I | P2 |
 | WLT-06 | העסק נועל את הצעות האוטו (ידני בלבד) | הגדרה `auto_offer` | | I | P1 |
-| WLT-07 | חיווי חי בדשבורד | Realtime; fallback לפולינג בנפילת חיבור | Supabase Realtime + `removeChannel` ב-cleanup | E,F | P1 |
+| WLT-07 | חיווי חי בדשבורד | polling כל 10 שניות בלשונית גלויה (D20) | `/api/owner/version` | E,F | P1 |
 | WLT-08 | ספאם רשימת המתנה | rate-limit, תקרה לממתינים לטלפון | | X | P1 |
 
 ### 3.8 הודעות ותזכורות (NTF)
@@ -174,7 +174,7 @@
 
 | ID | תרחיש | התנהגות | החלטה | שכבה | P |
 |---|---|---|---|---|---|
-| CAL-01 | חיבור Google Calendar (OAuth) | הרשאה מצומצמת; טוקנים מוצפנים | Supabase Vault / עמודה מוצפנת | E | P1 |
+| CAL-01 | חיבור Google Calendar (OAuth) | הרשאה מצומצמת; טוקנים מוצפנים | עמודה מוצפנת | E | P1 |
 | CAL-02 | הטוקן פג / נשלל (revoked) | מצב "נדרש חיבור מחדש" + התראה; לא נכשלים בשקט | `external_accounts.status` | F | P1 |
 | CAL-03 | אירוע בגוגל שחוסם זמן (busy) | נחסם בזמינות (אם הוגדר) | סנכרון חד/דו-כיווני — **החלטה** 🔶 | I | P2 |
 | CAL-04 | תור בוטל ← אירוע נמחק; שונה ← עודכן | outbox + retry; מזהה אירוע חיצוני נשמר | | I,F | P1 |
@@ -234,12 +234,12 @@
 
 | ID | תרחיש | התנהגות | החלטה | שכבה | P |
 |---|---|---|---|---|---|
-| OPS-01 | Cold start / מגבלות זמן של פונקציות Vercel | נתיבי הזמנה <1s p95; jobs ארוכים מחולקים לאצוות | | A | P1 |
+| OPS-01 | Cold start / מגבלת זמן בקשה ב-Cloud Run | נתיבי הזמנה <1s p95; jobs ארוכים מחולקים לאצוות | | A | P1 |
 | OPS-02 | ניצול חיבורי DB (serverless) | pooler (6543), `pgbouncer=true`, בלי prepared statements ארוכים | | I | P0 |
-| OPS-03 | Supabase/DB לא זמין | דף שגיאה מנומס, health ≠ ready, ללא אובדן הזמנה "שקט" | | F | P1 |
+| OPS-03 | המסד לא זמין | דף שגיאה מנומס, health ≠ ready, ללא אובדן הזמנה "שקט" | | F | P1 |
 | OPS-04 | מיגרציה כושלת / רגרסיה | forward-only, expand-contract, בדיקה על branch DB לפני merge | | I | P0 |
 | OPS-05 | Job רץ פעמיים / חופף / נתקע | `job_runs` עם נעילה (advisory lock) ו-lease timeout | | F | P0 |
-| OPS-06 | Cron של Vercel לא מופעל (מגבלות תכנית) | pg_cron כגיבוי; ניטור "ה-job האחרון רץ לפני >X" | heartbeat + התראה | F | P1 |
+| OPS-06 | Cloud Scheduler לא מפעיל משימה | ניטור "ה-job האחרון רץ לפני >X" | heartbeat + התראה | F | P1 |
 | OPS-07 | גיבוי ושחזור | PITR מוגדר; תרגיל שחזור אחד לפני השקה | | — | P0 |
 | OPS-08 | Preview מול Production: סודות ונתונים | Preview לעולם לא מדבר עם DB Production | env scoping | — | P0 |
 | OPS-09 | שגיאות: איתור מהיר | Sentry/לוגים עם `business_id`, `request_id` (ללא PII) | | — | P1 |
@@ -322,7 +322,7 @@
 ## 8. תבנית רשומת ראיה (לכל תרחיש P0/P1)
 
 ```
-ID: BKG-02            Revision: <sha>      Env: Preview <url> + Supabase branch <ref>
+ID: BKG-02            Revision: <sha>      Env: <url / CI> + PostgreSQL <CI / staging>
 Layers: D PASS · I PASS (50 parallel → 1×201, 49×409) · E PASS
 Assertions: authoritative DB state read back; response codes; no duplicate rows
 Negative control: האילוץ הוסר זמנית → הבדיקה נכשלה מהסיבה הצפויה (2+ תורים)

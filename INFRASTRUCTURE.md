@@ -1,6 +1,6 @@
 # Appointment-scheduling-system (Tori) Infrastructure Contract (Canonical)
 
-**Last Verified:** 2026-12-11
+**Last Verified:** 2026-12-23 (addresses, release and service settings; the rest 2026-12-11)
 **Classification:** `MIGRATED`
 **Purpose:** Multi-tenant Hebrew/RTL appointment scheduling SaaS (turim.d2ryf.com).
 **GCP Project(s):** `tori-appointments-d2r`, `d2r-management`
@@ -16,7 +16,7 @@
 | Database | Google Cloud SQL (PostgreSQL) | d2r-shared-pg / tori_db (29 tables, cross-project in d2r-management) | `ACTIVE_SHARED` |
 | Email | Resend | RESEND_API_KEY, RESEND_WEBHOOK_SECRET, EMAIL_FROM | `ACTIVE` |
 | Secrets | Google Secret Manager | 17 secrets in tori-appointments-d2r | `ACTIVE` |
-| CI/CD | GitHub Actions | `.github/workflows/deploy.yml` (merge to `main`: checks, image, migrations, release) and `ci.yml`; `cloudbuild.yaml` is the emergency path | `CONFIGURED`, waits for the one-time setup |
+| CI/CD | GitHub Actions | `.github/workflows/deploy.yml` (merge to `main`: checks, image, migrations, release) and `ci.yml`; `cloudbuild.yaml` is the emergency path | `ACTIVE` (first release 2026-12-23, commit `24db71b`) |
 
 ---
 
@@ -29,6 +29,7 @@
 
 ## 3. Verification & Deployment Procedures
 
+- Public address: `https://turim.d2ryf.com`, served by the same Cloud Run service (verified 2026-12-23: both addresses answer with the same `releaseSha`).
 - Staging URL: `https://tori-appointments-staging-22krbig4zq-uc.a.run.app` (HTTP 200 verified).
 - Release, one-time setup and rollback: `docs/runbooks/release-and-rollback.md`. Migrations: `scripts/db/migrate-live.sh` (ledger `private.schema_migrations`). Live checks: `CLOUD_URL=<address> npx playwright test --config playwright.cloud.config.ts --grep-invert "@writes"`.
 
@@ -51,7 +52,7 @@
 - `BILLING_PROVIDER`
 - `PAYMENTS_ENCRYPTION_KEY`
 
-Optional (stage 17, added in code 2026-12-22, **not yet set in Cloud Run**; neither is `PAYMENTS_ENCRYPTION_KEY`):
+Optional (stage 17, added in code 2026-12-22; whether they are set in Cloud Run was not checked):
 
 - `SUMIT_COMPANY_ID`
 - `SUMIT_API_KEY`
@@ -75,9 +76,7 @@ Optional (stage 17, added in code 2026-12-22, **not yet set in Cloud Run**; neit
 
 ## 6. Unresolved Questions / Limitations
 
-- Stage 17 (payments): migrations `20261222000000`, `20261222010000`, `20261222020000` and `20261222030000` are applied by the first run of `deploy.yml`, before the new revision.
-- `deploy.yml` never ran: the Google identity for it does not exist yet (`scripts/ops/setup-github-deploy.sh`).
-- The Cloud Run jobs `pg-migrator`, `auth-migrator` and `tori-schema-sync` were not inspected; if one reads `supabase/migrations`, that folder is now `db/migrations`. `deploy.yml` replaces them.
-- Cloud Scheduler: whether the jobs in `docs/runbooks/jobs.md` exist, `payments` included, was not verified from the repository.
+- The Cloud Run jobs `pg-migrator`, `auth-migrator` and `tori-schema-sync` were not inspected. `deploy.yml` replaces them; the owner can delete them once nothing starts them.
+- Cloud Scheduler: the owner reported on 2026-12-23 that all six jobs are active. That an e-mail really arrives was not tested.
 - External services called by the app when a business connects them: SUMIT, Grow, Morning, iCount; Meta WhatsApp when configured. None tested with a live account.
-- Custom domain cutover (turim.d2ryf.com) and removal of transitional SUPABASE_* env vars from Cloud Run and Secret Manager (the code reads none of them; `deploy.yml` warns while they exist). The Vercel project is still connected to the GitHub repository: owner to disconnect.
+- Retired providers: the Cloud Run service has no `SUPABASE_*` or `VERCEL*` setting (release check, 2026-12-23). Left for the owner: disconnect and delete the Vercel project (it still builds a production copy on every merge), delete old `SUPABASE_*` secrets from Secret Manager if any, and delete the old Supabase project after a backup.

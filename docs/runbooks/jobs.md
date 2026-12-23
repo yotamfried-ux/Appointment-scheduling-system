@@ -26,7 +26,7 @@ select job_name, started_at, error from job_runs where status='failed' order by 
 
 ## 2. Google Cloud Scheduler
 Each job is one Cloud Scheduler HTTP job in `tori-appointments-d2r` that sends `Authorization: Bearer $CRON_SECRET`.
-**Whether these exist today was NOT verified** (no cloud credentials in the session that wrote this). Check first: `gcloud scheduler jobs list --project tori-appointments-d2r --location us-central1`.
+The owner reported on 2026-12-23 that all six are active. Check: `gcloud scheduler jobs list --project tori-appointments-d2r --location us-central1`.
 ```bash
 URL=https://tori-appointments-staging-22krbig4zq-uc.a.run.app
 SECRET=$(gcloud secrets versions access latest --secret CRON_SECRET --project tori-appointments-d2r)

@@ -24,7 +24,7 @@ Changes to `docs/**` and `*.md` alone do not release. By hand: Actions → Deplo
 3. Keep a copy of `PAYMENTS_ENCRYPTION_KEY` (Secret Manager) in a safe place. Losing it means every business connects its payment provider again.
 4. `gcloud builds triggers list --project tori-appointments-d2r` should be empty. A trigger on `cloudbuild.yaml` would be a second, unchecked way to deploy.
 
-**NOT TESTED against Google Cloud**: the workflow and the setup script were written and rehearsed without cloud access (image, migrations and live checks ran locally; the setup ran against a recording stand-in for `gcloud`).
+Done on 2026-12-23: the first release (commit `24db71b`) passed all its steps and live checks. A rollback on the live service was not rehearsed.
 
 ## 3. Rollback
 **The application, under a minute.** Every release stays as a revision:

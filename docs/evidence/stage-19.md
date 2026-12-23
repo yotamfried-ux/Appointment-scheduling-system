@@ -14,7 +14,7 @@ Revision `b0050836406f2663afe7aa2ffc77f2101456e037`. Later commits change docume
 | Drill: 800,000 appointments | **PASS** | slowest query 10 ms (before the fix: 340 ms, FAIL) |
 | Workflow syntax (`actionlint`) | **PASS** | |
 | Setup script | **PARTIAL** | ran against a recording stand-in for `gcloud`; no secret in its output |
-| `deploy.yml` against Google Cloud | **NOT TESTED** | needs the one-time setup |
+| `deploy.yml` against Google Cloud | **PASS** (2026-12-23, `24db71b`) | [run 51279737045](https://github.com/yotamfried-ux/Appointment-scheduling-system/actions/runs/51279737045), attempt 3: 10 live checks before traffic, 12 after |
 | Live address, before a release | **PARTIAL** | the OLD version answers: alive, database connected, closed where it must be. `/api/jobs/payments` is missing there, as expected. The sign-in check could not finish: this environment blocks `apis.google.com` |
 | Booking on the live address | **NOT TESTED** | no demo business exists there |
 | Security drills 04, 05, 07, 08 | **NOT TESTED** | need a real sign-in server |

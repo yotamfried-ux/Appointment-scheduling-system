@@ -1,6 +1,6 @@
 # ארכיטקטורה ותוכנית עבודה — בנייה מחדש
 
-> **2026-12-22:** this document was written before the move to Google Cloud and is kept as a record. Where it says Supabase read Cloud SQL and Identity Platform; where it says Vercel read Cloud Run and Cloud Scheduler. Current facts: [INFRASTRUCTURE.md](../INFRASTRUCTURE.md).
+> **2026-12-23:** the infrastructure parts were updated to Google Cloud; the rest is the original plan. Current facts: [INFRASTRUCTURE.md](../INFRASTRUCTURE.md).
 
 > סטטוס: **טיוטת תכנון להחלטה.** לא נכתב קוד מוצר. סעיף 9 מרכז את ההחלטות שנדרשות ממך.
 
@@ -9,29 +9,28 @@
 ## 1. יעדים ועקרונות
 
 1. שימור כל הערך המוצרי של Project 8 (מסמך 01) עם **UI/UX ברמה גבוהה**: עברית RTL כאזרח ראשון, מובייל-ראשון להזמנה, דסקטופ לדשבורד.
-2. תשתית: **Supabase** (Postgres, Auth, Realtime, Storage, Cron) + **Vercel** (אירוח, Cron, Preview).
+2. תשתית: **Google Cloud** — Cloud Run (אירוח), Cloud SQL PostgreSQL, Identity Platform (התחברות), Cloud Scheduler, Secret Manager.
 3. **גמישות ארכיטקטונית:** כל תלות חיצונית ושינוי עתידי (תשלומים, חשבוניות, SMS/WhatsApp, יומנים) מאחורי **Port/Adapter**; הוספת ספק = adapter חדש, לא שינוי ליבה.
 4. **אין תשלום לקוחות כרגע.** יש רק **מנויים של בעלי עסקים אלינו** — ולכן שכבת Billing + Entitlements קיימת מההתחלה, ושכבת Payments ללקוחות קצה קיימת כ-port בלבד (ללא מימוש חי).
 5. הוכחה ולא הצהרה: כל פיצ'ר נסגר בראיות (בדיקות, סימולציות משתמש, E2E) לפי סולם הנאמנות של Engineering-OS.
 
-## 2. מצב תשתית (נבדק חי בסשן זה)
+## 2. מצב תשתית
 
 | רכיב | מצב |
 |---|---|
-| Supabase connector | ✅ פעיל. ארגון `yotamfried-ux's Org`; קיימים 2 פרויקטים (`improved-engineering-os`, `sportreel`) — **לא שלנו, לא נוגעים**. |
-| Vercel connector | ✅ פעיל. צוות `yotamfried-7101s-projects`. |
-| פרויקט Supabase ייעודי | ❌ טרם קיים. יצירה כרוכה בעלות → **דורש אישור שלך** (סעיף 9). עד אז פיתוח על Supabase CLI מקומי/branch. |
-| ריפו חדש | ריק; הענף `claude/optimistic-hypatia-wh3zo3` נפתח. |
+| Cloud Run | `tori-appointments-staging` ב-`tori-appointments-d2r` |
+| Cloud SQL | `tori_db` ב-`d2r-shared-pg` (פרויקט `d2r-management`) |
+| פריסה | `.github/workflows/deploy.yml`, בכל מיזוג ל-`main` |
 | דפדפן לסימולציות | ✅ Chromium + Playwright זמינים בסביבה. |
 
 ## 3. סטאק מוצע
 
 | שכבה | בחירה | נימוק |
 |---|---|---|
-| Framework | **Next.js (App Router) + TypeScript strict** | SSR לדפי הזמנה ציבוריים (SEO/מהירות במובייל), Route Handlers ל-API/Jobs, פריסה טבעית ב-Vercel |
-| DB | **Supabase Postgres** + migrations ב-`supabase/migrations` | RLS, אילוצי חפיפה, pg_cron, Realtime |
-| גישה לנתונים | `@supabase/supabase-js` + טיפוסים מ-`generate_typescript_types`; שאילתות מורכבות כ-SQL functions (RPC) | שומר על חוזים מוכחים בצד DB; בלי ORM כבד. *(חלופה: Drizzle — ראו סעיף 9)* |
-| Auth בעלי עסק | **Supabase Auth** (אימייל+סיסמה, magic link, Google) | RLS מבוסס `auth.uid()`; מחליף JWT עצמי. החלפת ספק אפשרית דרך `AuthPort` דק |
+| Framework | **Next.js (App Router) + TypeScript strict** | SSR לדפי הזמנה ציבוריים (SEO/מהירות במובייל), Route Handlers ל-API/Jobs, קונטיינר אחד ל-Cloud Run |
+| DB | **Cloud SQL PostgreSQL** + migrations ב-`db/migrations` | RLS, אילוצי חפיפה |
+| גישה לנתונים | `pg` דרך `lib/db`; שאילתות מורכבות כ-SQL functions (RPC) | שומר על חוזים מוכחים בצד DB; בלי ORM כבד. *(חלופה: Drizzle — ראו סעיף 9)* |
+| Auth בעלי עסק | **Identity Platform** (tenant נפרד ל-Tori, TOTP) | RLS מבוסס `auth.uid()`; ה-session הוא cookie צד שרת |
 | לקוחות קצה | **ללא חשבון**: טוקן חתום (HMAC) לניהול/ביטול/אישור הגעה; טלפון/מייל כזיהוי רך | כמו היום, בלי חיכוך; כל הגישה דרך שרת בלבד |
 | UI | Tailwind + **shadcn/ui (Radix)**, tokens סמנטיים (CSS variables), פונט Heebo/Assistant, logical properties (RTL) | נגישות מובנית, שליטה מלאה בעיצוב |
 | i18n | `next-intl`, `he` ברירת מחדל, `en` מוכן | מחליף `he.json` הדל של היום |
@@ -39,9 +38,9 @@
 | יומן | רכיב יומן מותאם (או FullCalendar עטוף) — **נבחר אחרי prototype עיצובי** | יומן הוא לב המוצר; דורש RTL+מובייל מושלמים |
 | גרפים | Recharts/visx עם סקין tokens | |
 | אימייל | **Resend** + React Email מאחורי `EmailPort` (adapter ל-Brevo אפשרי) | |
-| Jobs | **Vercel Cron / Supabase pg_cron+pg_net** ← Route Handlers `/api/jobs/*` עם סוד; jobs idempotentיים עם טבלת `job_runs` | ממשיך את המודל הקיים, עם retry |
-| Realtime | Supabase Realtime (במקום SSE) להמתנה/התראות | |
-| Observability | pino/`@vercel/otel`, health+ready endpoints, Sentry (להחלטה) | |
+| Jobs | **Cloud Scheduler** ← Route Handlers `/api/jobs/*` עם סוד; jobs idempotentיים עם טבלת `job_runs` | ממשיך את המודל הקיים, עם retry |
+| חיווי חי | polling קל (D20) | |
+| Observability | Cloud Logging, health+ready endpoints, Sentry (להחלטה) | |
 | בדיקות | Vitest, pgTAP/SQL tests ל-RLS, Playwright, axe, Lighthouse | סעיף 7 |
 
 ## 4. מבנה: Modular Monolith
@@ -65,7 +64,7 @@ src/
     compliance/        # הסכמות, מדיניות, מחיקת/ייצוא נתונים
   platform/            # config, logger, errors, auth context, tenant context, job runner, events
   ui/                  # design system: tokens, primitives, patterns
-supabase/ migrations/ seed/ tests/
+db/ migrations/ tests/
 tests/ e2e/ simulations/
 ```
 
@@ -110,8 +109,8 @@ EmailPort / SmsPort / WhatsAppPort / CalendarPort (Google, Outlook, ICS)
 ### אסטרטגיית אימות (מדרגות נאמנות)
 1. Unit (Vitest): מנוע סלוטים, מדיניות, מכונת מצבים, DST, תבניות.
 2. DB (pgTAP/SQL): RLS בידוד בין דיירים, אילוץ חפיפה, מעברי מצב.
-3. אינטגרציה על Postgres אמיתי (Supabase local/branch): **50 בקשות מקבילות לסלוט אחד → בדיוק הצלחה אחת** (בדיקה מהצ'קליסט של התבנית).
-4. E2E (Playwright) על Preview אמיתי ב-Vercel + Supabase branch.
+3. אינטגרציה על Postgres אמיתי (מקומי ו-CI): **50 בקשות מקבילות לסלוט אחד → בדיוק הצלחה אחת** (בדיקה מהצ'קליסט של התבנית).
+4. E2E (Playwright) ב-CI, ובדיקות לייב (`tests/cloud`) על הגרסה החדשה ב-Cloud Run לפני שהיא מקבלת תעבורה.
 5. **סימולציות משתמש (personas)** — תסריטים אוטומטיים עם צילומי מסך לכל צעד ובדיקת נגישות:
    - *דנה* (בעלת מספרה): הרשמה → אונבורדינג → שירותים/שעות → משתפת קישור → מאשרת תור → מסמנת אי-הגעה → מוציאה דוח.
    - *נועם* (לקוח במובייל, 360px): הזמנה → תזכורת → שינוי מועד → ביטול מאוחר (נחסם לפי מדיניות).
@@ -127,7 +126,7 @@ EmailPort / SmsPort / WhatsAppPort / CalendarPort (Google, Outlook, ICS)
 
 | # | שלב | תוצר מרכזי | שער יציאה |
 |---|---|---|---|
-| 0 | **הקמה** | Next.js+TS, lint/format, CI, `.engineering-os-tools.json`, Supabase local, Vercel project + Preview, CLAUDE.md | build+CI ירוקים, Preview חי |
+| 0 | **הקמה** | Next.js+TS, lint/format, CI, `.engineering-os-tools.json`, PostgreSQL מקומי, CLAUDE.md | build+CI ירוקים |
 | 1 | **Design System + Shell** | tokens, רכיבי בסיס, layout RTL, i18n, אב-טיפוס מסכים | Storybook/עמוד רכיבים, axe נקי |
 | 2 | **DB core + Auth + Tenancy** | סכמה, RLS, הרשמה/התחברות, עסק+slug, onboarding | בדיקות RLS, E2E הרשמה |
 | 3 | **Catalog + Availability + מנוע סלוטים** | שירותים, זמינות, חריגים, סלוטים | unit+DST+property tests |
@@ -147,14 +146,14 @@ EmailPort / SmsPort / WhatsAppPort / CalendarPort (Google, Outlook, ICS)
 
 (הרשימה המקורית נשמרה לתיעוד:)
 
-1. **פרויקט Supabase חדש** (לאשר יצירה — כרוכה בעלות; אזור מוצע `eu-central-1` כמו הקיימים). האם לבנות תחילה על local/branch?
+1. **מסד הנתונים:** הוחלט — Cloud SQL.
 2. **ספק לחיוב המנויים:** Stripe (זמינות/התאמה לעסק ישראלי **טרם נבדקה**), Paddle/Lemon Squeezy (Merchant of Record — מפשט מע"מ), או שער ישראלי (Cardcom/PayPlus/Tranzila…). ההמלצה: להתחיל ב-`manual`+`fake`, ולבחור ספק אחרי בדיקת התאמה משפטית/מיסויית. הארכיטקטורה לא תלויה בבחירה.
 3. **מודל החבילות:** מחירים, מגבלות (שירותים/תורים/צוות), תקופת ניסיון — או שנגדיר placeholder ונבנה גמיש.
 4. **Next.js מלא-סטאק** (המלצה) לעומת פרונט Vite + API נפרד?
-5. **Supabase Auth** (המלצה) לעומת שמירת JWT עצמי.
+5. **התחברות:** הוחלט — Identity Platform.
 6. **צוות/מספר נותני שירות** — בהיקף v1 (UI מלא) או רק מוכנות בסכמה (המלצה)?
 7. **ערוצי הודעות:** אימייל בלבד (כמו היום) או גם SMS/WhatsApp בגרסה הראשונה? (בפועל WhatsApp הוא הערוץ המרכזי בישראל — תכנון כ-port מראש.)
-8. **נתונים קיימים** ב-Project 8 לשימור? דומיין מותאם ל-Vercel?
+8. **נתונים קיימים** ב-Project 8 לשימור? דומיין מותאם?
 9. **שפות:** עברית בלבד ב-v1 עם מוכנות ל-i18n (המלצה) או גם אנגלית?
 10. **מותג:** שם מוצר, לוגו, כיוון ויזואלי/מוצרים שאוהבים (Fresha, Calendly, Cal.com?) — יישמש לבחירת ה-design system.
 
@@ -163,14 +162,14 @@ EmailPort / SmsPort / WhatsAppPort / CalendarPort (Google, Outlook, ICS)
 - **יומן RTL איכותי** — מורכב; מקטינים סיכון באב-טיפוס בשלב 1 לפני ההתחייבות לספרייה.
 - **אילוץ חפיפה + צוות עתידי** — מתוכנן עם `resource_id` כבר עכשיו.
 - **שליחת הודעות בישראל (דליברביליות, WhatsApp Business)** — port + sandbox, אימות בשלב 6.
-- **קונקטורים:** ב-Project 8 ה-connector של Supabase נחסם בעבר; בסשן זה הוא פעיל, אך כל טענת "אומת ב-Supabase/Vercel" תגובה בקריאה חיה.
-- **גרסאות ספריות** (לקח `@supabase/ssr`): בדיקת Context7/תיעוד לפני כל התקנה + `tsc --noEmit`.
+- **ראיות מהענן:** כל טענת "אומת בענן" מגובה בקריאה חיה.
+- **גרסאות ספריות:** בדיקת Context7/תיעוד לפני כל התקנה + `tsc --noEmit`.
 - **Rollback:** שלבים כ-PR קטנים, migrations קדימה בלבד עם down-scripts מתועדים, Preview לפני merge.
 
 ## 11. Route Plan (תמצית בפורמט Engineering-OS)
 
 - **Task type:** greenfield rebuild / planning · **Class:** security_sensitive (multi-tenant, auth, billing)
 - **Templates:** `booking-system`, `saas-platform` · **Guides:** `multi-tenant-saas`, `modular-monolith` · **Patterns:** auth, authorization, background-jobs, billing, calendar, email, ui, testing
-- **Connectors:** GitHub, Supabase, Vercel, Context7, Playwright (+Figma לאב-טיפוס) · **Skills:** ui-ux-pro-max, security-review
+- **Connectors:** GitHub, Context7, Playwright (+Figma לאב-טיפוס) · **Skills:** ui-ux-pro-max, security-review
 - **Validation gates:** CI (lint/types/tests), RLS tests, E2E על Preview, axe/Lighthouse, סקירת אבטחה
 - **Evidence:** לפי סעיף 7, מתועד ב-`docs/evidence/`.
