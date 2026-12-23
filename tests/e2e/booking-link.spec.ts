@@ -3,7 +3,6 @@ import { KIND_IDS } from "@/modules/tenancy/business-kind";
 import { admin, loginAs, makeBusiness } from "./helpers/business";
 
 // The link an owner copies from the dashboard must be the real address of this deployment (never a placeholder) and must open that business's own booking page.
-test.skip(!process.env.E2E_REAL_SUPABASE, "needs local Supabase");
 
 test("every kind of business: the dashboard link is the real address and opens its own booking page", async ({ page, baseURL }) => {
   for (const kind of KIND_IDS) {

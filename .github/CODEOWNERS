@@ -1,10 +1,10 @@
 # Security-relevant and production-critical paths require owner review (docs/05 §7, GATE-25).
-/supabase/migrations/             @yotamfried-ux
-/supabase/tests/                  @yotamfried-ux
+/db/migrations/                   @yotamfried-ux
+/db/tests/                        @yotamfried-ux
 /.github/                         @yotamfried-ux
 /proxy.ts                         @yotamfried-ux
 /next.config.ts                   @yotamfried-ux
-/vercel.json                      @yotamfried-ux
+/cloudbuild.yaml                  @yotamfried-ux
 /lib/security/                    @yotamfried-ux
 /platform/                        @yotamfried-ux
 /app/api/jobs/                    @yotamfried-ux

@@ -1,11 +1,11 @@
 # Personal-data ledger and processing register (reconciled 2026-11-14)
 
-Source of truth: `supabase/migrations/*`, `modules/*`, `lib/legal/config.ts`, `lib/legal/content.ts`.
+Source of truth: `db/migrations/*`, `modules/*`, `lib/legal/config.ts`, `lib/legal/content.ts`.
 Role hypothesis (`LR-02` / `PRIVACY#who` / `TERMS#dpa`): **B** = Tenant Business is Data Controller (`בעל השליטה במאגר`) and D2R is Data Processor (`מחזיק/מעבד`); **P** = D2R is Data Controller. Sensitivity: **N** = normal personal data, **S-RISK** = free-text field with policy prohibition against sensitive/medical data.
 
 | Data | Where (table.column) | Subject | Why | Role | Sensitivity | Who can read | Lives until |
 |---|---|---|---|---|---|---|---|
-| E-mail, password hash, TOTP MFA factor | `auth.users`, `auth.mfa_factors` (Supabase Auth) | Business owner/admin/staff | Sign-in & AAL2 security | P | N | The user; platform admins (audited back-office API) | Account purge (`20261028000000_purge_removes_identity.sql`) |
+| E-mail, password hash, TOTP MFA factor | Google Identity Platform (password hash, second factor); `public.app_users` (e-mail) | Business owner/admin/staff | Sign-in & AAL2 security | P | N | The user; platform admins (audited back-office API) | Account purge (`20261028000000_purge_removes_identity.sql`) |
 | Display name, phone | `public.profiles` | Business user | Account contact | P | N | The user, members of their business (RLS) | Account purge |
 | Business name, kind, phone, address, slug | `public.businesses` | Business | Public booking page & directory | P | N (public fields) | Public page shows name/address/kind/services | Account purge after 14-day grace |
 | Business owner legal acceptances | `public.legal_acceptances` (`terms`, `privacy`, version `2026-11-14`) | Business user | Re-acceptance audit trail (`CMP-03`) | P | N | The user; RLS enforced | Account purge |
@@ -20,4 +20,4 @@ Role hypothesis (`LR-02` / `PRIVACY#who` / `TERMS#dpa`): **B** = Tenant Business
 | Audit log | `public.audit_log` (actor uuid, action, entity id, metadata) | Business user / platform admin | Accountability & security trace | P | N | Business members (their business) | Append-only |
 | Technical maintenance tables | `booking_idempotency`, `rate_counters`, `token_uses`, `job_runs`, `domain_events` | Technical | Replay protection, rate limits, cron health | P | N | System only | 1–90 days (`private.maintenance_impl()`) |
 | Subscription & billing events | `public.subscriptions`, `public.billing_events` | Business | Trial/plan gating (14-day trial; no live card clearing) | P | N | Business members; platform admins | With the business |
-| Essential cookies & browser storage | `sb-…-auth-token` (HttpOnly), `tori_consent`, `theme`, `tori_terms_accepted` | Visitor / owner | Authentication & legal acceptance memory | P | N | Browser / Auth endpoint | Session / 180 days / until browser clear |
+| Essential cookies & browser storage | `tori_session` (HttpOnly), `tori_consent`, `theme`, `tori_terms_accepted` | Visitor / owner | Authentication & legal acceptance memory | P | N | Browser / Auth endpoint | Session / 180 days / until browser clear |

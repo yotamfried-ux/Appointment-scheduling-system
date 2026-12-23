@@ -17,14 +17,14 @@ export const metadata = { title: "שעות פעילות", robots: { index: false
 
 export default async function HoursPage({ searchParams }: { searchParams: Promise<{ service?: string }> }) {
   const t = await getTranslations("settings");
-  const { supabase } = await requireUser();
-  const business = (await listMyBusinesses(supabase))[0];
+  const { db } = await requireUser();
+  const business = (await listMyBusinesses(db))[0];
   if (!business) redirect("/onboarding");
   const [{ rules, exceptions, resourceId }, services, tz, team] = await Promise.all([
-    loadAvailability(supabase, business.id),
-    listServices(supabase, business.id),
-    supabase.from("businesses").select("timezone").eq("id", business.id).single(),
-    listTeam(supabase, business.id),
+    loadAvailability(db, business.id),
+    listServices(db, business.id),
+    db.from("businesses").select("timezone").eq("id", business.id).single(),
+    listTeam(db, business.id),
   ]);
   const timeZone = String(tz.data?.timezone ?? "Asia/Jerusalem");
   const today = zonedParts(systemClock.now(), timeZone).date;

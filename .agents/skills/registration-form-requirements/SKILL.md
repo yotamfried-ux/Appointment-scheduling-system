@@ -2,7 +2,7 @@
 name: registration-form-requirements
 description: >-
   Standardized protocol for architecting registration forms, password policies, input normalization,
-  and full synchronization between application code and infrastructure providers (Supabase Auth).
+  and full synchronization between application code and infrastructure providers (Google Identity Platform).
   Use whenever creating or modifying sign-up forms, password constraints, authentication rules,
   or onboarding pipelines.
 ---
@@ -26,7 +26,7 @@ A password policy change must **never** be made only in the client form or only 
      .min(6, { message: "passwordMin6" })
      .regex(/^(?=.*[A-Za-z])(?=.*\d).+$/, { message: "passwordLetterNumber" });
    ```
-2. **Infrastructure / Auth Provider Settings (Supabase Auth / Firebase / Cognito)**:
+2. **Infrastructure / Auth Provider Settings (Google Identity Platform)**:
    * Verify the provider's minimum password length matches the schema (e.g. minimum 6 characters).
    * Ensure provider-level validation does not reject submissions passing the app schema.
 3. **Localized Error Messages (`messages/he.json`, `en.json`)**:
@@ -70,7 +70,7 @@ A password policy change must **never** be made only in the client form or only 
 ## 4. Pre-launch Checklist for Registration Forms
 
 - [ ] Schema allows minimum 6 characters with letters + digits combination.
-- [ ] Supabase Auth / provider settings configured to allow 6-character passwords.
+- [ ] Identity Platform settings configured to allow 6-character passwords.
 - [ ] Hebrew validation messages clearly explain the requirement next to the field.
 - [ ] Password confirmation field validates equality with the primary password field.
 - [ ] Email and phone inputs trim whitespace and normalize to canonical format.

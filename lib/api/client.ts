@@ -2,6 +2,9 @@
 // not shipped to the browser), and the server validates every body against that contract in its own tests. Error bodies are mapped to ApiClientError.
 import type { z } from "zod";
 import type * as C from "@/lib/api/contracts";
+import type { ConnectionInput, OptionsInput, PackageSellBody, PaymentRequestBody } from "@/modules/payments/schema";
+import type { ConnectionView, PackageView, PaymentResult } from "@/modules/payments/service";
+import type { SupportReplyBody, SupportTicket, SupportTicketBody } from "@/modules/support/schema";
 import type { BusinessKindId } from "@/modules/tenancy/business-kind";
 
 export class ApiClientError extends Error {
@@ -15,6 +18,10 @@ export class ApiClientError extends Error {
     super(message);
   }
 }
+
+let lastCode: string | null = null;
+/** The last error code this page received, for a support ticket. Never a message or a value. */
+export const lastApiError = () => lastCode;
 
 export interface ClientOptions {
   kind: BusinessKindId;
@@ -54,6 +61,7 @@ async function call<T>(path: string, o: ClientOptions, init: { method?: string; 
     const err = (json as { error?: { code?: unknown; message?: unknown; details?: unknown } } | null)?.error;
     if (!err || typeof err.code !== "string" || typeof err.message !== "string") throw new ApiClientError("BAD_RESPONSE", "unexpected error shape", res.status);
     const ra = Number(res.headers.get("retry-after"));
+    lastCode = err.code;
     throw new ApiClientError(err.code as C.ApiErrorCode, err.message, res.status, Array.isArray(err.details) ? (err.details as { field: string; message: string }[]) : [], Number.isFinite(ra) && ra > 0 ? ra : undefined);
   }
   if (json === null || typeof json !== "object") throw new ApiClientError("BAD_RESPONSE", "unexpected response", res.status);
@@ -97,7 +105,22 @@ export function resolveSession(fromQuery?: string | null): string {
 
 /** Owner API (cookie session, same-origin). The business is derived from the session on the server — it is never sent. */
 const OWNER: ClientOptions = { kind: "other", session: "owner", base: "/api/owner" };
+const owner = <T>(path: string, method = "GET", body?: unknown) => call<T>(path, OWNER, { method, body: body ?? (method === "GET" ? undefined : {}) }).then((r) => r.data);
 export const ownerApi = {
+  supportTickets: () => owner<{ items: SupportTicket[] }>("support").then((r) => r.items),
+  openTicket: (body: z.input<typeof SupportTicketBody>) => owner<{ ticket: SupportTicket }>("support", "POST", body).then((r) => r.ticket),
+  replyTicket: (id: string, body: z.input<typeof SupportReplyBody>) => owner<{ ticket: SupportTicket }>(`support/${encodeURIComponent(id)}`, "POST", body).then((r) => r.ticket),
+  // Stage 17: payments from customers
+  saveConnection: (body: z.input<typeof ConnectionInput> | { provider: string; docKind: string; keys?: Record<string, string> }) => owner<{ connection: ConnectionView }>("payments/connection", "PUT", body),
+  removeConnection: () => owner<{ connection: null }>("payments/connection", "DELETE"),
+  testConnection: () => owner<{ ok: boolean; message?: string; connection: ConnectionView | null }>("payments/connection/test", "POST"),
+  savePaymentOptions: (body: z.input<typeof OptionsInput>) => owner<{ connection: ConnectionView }>("payments/connection/options", "PUT", body),
+  requestPayment: (body: z.input<typeof PaymentRequestBody>) => owner<PaymentResult>("payments", "POST", body),
+  markPayment: (id: string, paid: boolean) => owner<{ id: string; status: "paid" | "void" }>(`payments/${encodeURIComponent(id)}/mark`, "POST", { paid }),
+  retryDocument: (id: string) => owner<{ ok: boolean; number?: string; url?: string; message?: string }>(`payments/${encodeURIComponent(id)}/document`, "POST"),
+  packages: (customerId: string) => owner<{ items: PackageView[] }>(`customers/${encodeURIComponent(customerId)}/packages`).then((r) => r.items),
+  sellPackage: (customerId: string, body: z.input<typeof PackageSellBody>) => owner<PaymentResult>(`customers/${encodeURIComponent(customerId)}/packages`, "POST", body),
+  punchPackage: (packageId: string, appointmentId: string) => owner<{ left: number }>("packages/punch", "POST", { packageId, appointmentId }),
   agenda: (date?: string, signal?: AbortSignal, person?: string, range?: { from: string; to: string }) =>
     call<z.infer<typeof C.OwnerAgendaResponse>>(
       `appointments${date || person || range ? `?${qs({ date, person, from: range?.from, to: range?.to })}` : ""}`,

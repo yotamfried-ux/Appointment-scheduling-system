@@ -7,7 +7,7 @@ import { ipFromHeaders } from "@/lib/client-ip";
 import { mailboxKey } from "@/lib/mailbox";
 
 // Rate limiting for the public booking surface (BKG-12/13): Postgres counters, keys are hashed so no PII (IP, phone) is stored (BKG-14).
-// Layered on top of Vercel Firewall rules in production (docs/05 §5.4).
+// The only rate limit there is: no network firewall sits in front of Cloud Run (docs/05 §5.4).
 const h = (s: string) => createHash("sha256").update(s).digest("hex").slice(0, 32);
 
 export const clientIp = (req: Request) => ipFromHeaders(req.headers);

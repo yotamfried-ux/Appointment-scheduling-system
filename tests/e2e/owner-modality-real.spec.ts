@@ -5,7 +5,6 @@ import { fakeIp, loginAs, makeBusiness, todayLocal } from "./helpers/business";
 
 // These assertions exercise actual Postgres, auth, public booking API, and owner calendar.
 // Never runs against production or mock /design routes.
-test.skip(!process.env.E2E_REAL_SUPABASE, "Requires isolated local Supabase");
 
 test("real online/frontal bookings are labelled correctly in the owner's day, week, month, and detail views", async ({ page, request }) => {
   const b = await makeBusiness("teacher");

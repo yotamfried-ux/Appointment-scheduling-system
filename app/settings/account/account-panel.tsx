@@ -32,7 +32,7 @@ export function AccountPanel({ businessName, isOwner, pendingDate }: { businessN
   if (!isOwner) return <p className="text-muted-foreground" data-testid="account-owner-only">{t("ownerOnly")}</p>;
 
   return (
-    <div className="grid max-w-xl gap-8">
+    <div className="grid gap-8">
       <section aria-labelledby="exp-h" className="grid gap-2">
         <h2 id="exp-h" className="text-lg font-semibold">{t("exportTitle")}</h2>
         <p className="text-sm text-muted-foreground">{t("exportBody")}</p>

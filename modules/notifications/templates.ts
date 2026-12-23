@@ -220,7 +220,7 @@ function renderRegistration(ctx: NotifContext, opts: { appUrl: string }): Render
   return { subject, html, text };
 }
 
-export function render(ctx: NotifContext, opts: { appUrl: string; manageToken?: string }, now: Date = new Date()): Rendered {
+export function render(ctx: NotifContext, opts: { appUrl: string; manageToken?: string; depositPath?: string }, now: Date = new Date()): Rendered {
   if (ctx.type === "admin_business_registered" || ctx.registration) return renderRegistration(ctx, opts);
   if (ctx.digest) return renderDigest(ctx, opts);
   if (ctx.billing) return renderBilling(ctx, opts, now);
@@ -255,6 +255,9 @@ export function render(ctx: NotifContext, opts: { appUrl: string; manageToken?: 
         href: `${opts.appUrl}/book/${ctx.business.slug}`,
         label: "לקביעת מועד חדש",
       };
+    } else if (opts.depositPath) {
+      button = { href: `${opts.appUrl}${opts.depositPath}`, label: "לתשלום המקדמה ושריון התור" }; // PAY-06: until it is paid the time is only held
+      if (opts.manageToken) secondaryButton = { href: `${opts.appUrl}/booking/${opts.manageToken}`, label: "פרטי התור" };
     } else if (opts.manageToken) {
       button = {
         href: `${opts.appUrl}/booking/${opts.manageToken}?confirm=1`,
@@ -280,8 +283,9 @@ export function render(ctx: NotifContext, opts: { appUrl: string; manageToken?: 
   if (ctx.type === "waitlist_offer" && offer) rows.push(["תקף עד", new Intl.DateTimeFormat("he-IL", { timeZone: ctx.business.timezone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(offer.expiresAt))]);
   if (ctx.appointment) rows.push(["מספר אישור", ctx.appointment.reference]);
 
-  const lead = LEAD[ctx.type](name);
-  const subject = clean(SUBJECT[ctx.type](biz));
+  const held = Boolean(opts.depositPath) && ctx.recipient === "customer";
+  const lead = held ? `${name}, השעה שמורה לכם לחצי שעה. התור ישוריין אחרי תשלום המקדמה.` : LEAD[ctx.type](name);
+  const subject = clean(held ? `נשאר לשלם מקדמה · ${biz}` : SUBJECT[ctx.type](biz));
   const html = shell({
     subject,
     preheader: lead,
@@ -306,4 +310,16 @@ export function render(ctx: NotifContext, opts: { appUrl: string; manageToken?: 
     ...noteText,
   ].join("\n");
   return { subject, html, text };
+}
+
+/** The link that proves an e-mail address belongs to the person who signed up (asked for again after the first one expired). */
+export function renderVerification(link: string): Rendered {
+  const subject = "אימות כתובת האימייל שלך";
+  const lead = "ביקשת קישור חדש לאימות הכתובת. לחיצה על הכפתור מאמתת אותה, ואחריה אפשר להיכנס למערכת.";
+  const note = "אם לא ביקשת את המייל הזה, אפשר להתעלם ממנו.";
+  return {
+    subject,
+    html: shell({ subject, preheader: lead, title: subject, lead, button: { href: link, label: "אימות הכתובת" }, note }),
+    text: `${lead}\n\n${link}\n\n${note}`,
+  };
 }

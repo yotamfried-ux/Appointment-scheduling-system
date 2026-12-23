@@ -3,7 +3,6 @@ import { loginAs, makeBusiness } from "./helpers/business";
 
 // SIM 2 · An owner who looks for "settings" finds them: the main navigation has "הגדרות", the dashboard offers "שינוי כתובת הקישור",
 // and the link settings are one click from the dashboard. Old behaviour: the main nav had calendar/customers/reports only.
-test.skip(!process.env.E2E_REAL_SUPABASE, "needs local Supabase: `npm run db:start && source scripts/local-env.sh`");
 
 test("the main navigation leads to the settings from every owner page", async ({ page }) => {
   const b = await makeBusiness("barber");

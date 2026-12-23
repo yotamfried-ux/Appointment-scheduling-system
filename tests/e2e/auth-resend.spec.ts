@@ -23,10 +23,9 @@ test("an expired link offers a new one; the answer never reveals whether the add
   await expect(page.getByTestId("resend-form")).toHaveCount(0);
 });
 
-// The sign-up mail of a project that still uses Supabase's default template: Supabase verifies the address itself and returns the browser with ?code=.
-// A browser that cannot exchange that code (another phone) used to be told "expired" although the address was verified; it is now sent to sign in.
-test("a verification return with a code the browser cannot use sends the person to sign in, not to an 'expired' page", async ({ page }) => {
-  await page.goto("/auth/confirm?code=00000000-0000-0000-0000-000000000000&next=/dashboard");
+// After Firebase verified the address it returns the browser here.
+test("the return from a verified address says so, once", async ({ page }) => {
+  await page.goto("/auth/confirm?verified=1&next=/auth/login?verified=1");
   await expect(page).toHaveURL(/\/auth\/login\?verified=1/);
   await expect(page.getByText("כתובת האימייל אומתה. אפשר להיכנס עכשיו.")).toBeVisible();
   await page.goto("/auth/login");

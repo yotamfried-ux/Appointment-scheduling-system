@@ -66,7 +66,7 @@ const MAX_ALERT_RETRIES = 5;
 const COOLDOWN_MINUTES = 120;
 const LEASE_DURATION_MS = 60_000;
 
-// In-memory fallback for warm serverless instances when Supabase DB is down
+// In-memory fallback for warm instances when the database is down
 let warmInstanceFallback: Record<string, StoredIncidentState> = {};
 let lastSimulationDispatchAt: number = 0;
 
@@ -314,7 +314,7 @@ async function sendAlertEmail(params: AlertEmailParams): Promise<{ id: string }>
     `Detected At: ${stableTimestamp} UTC`,
     `Reason: ${reason}`,
     `Severity: ${isSimulation ? "Test / Low" : "High"}`,
-    `Vercel Logs: ${logsUrl}`,
+    `Cloud Run logs: ${logsUrl}`,
   ].filter(Boolean).join("\n");
 
   const html = `
@@ -330,7 +330,7 @@ async function sendAlertEmail(params: AlertEmailParams): Promise<{ id: string }>
         <tr><td style="padding: 8px; border-bottom: 1px solid #e5e7eb; font-weight: bold;">Severity</td><td style="padding: 8px; border-bottom: 1px solid #e5e7eb; color: #dc2626;">${isSimulation ? "Test / Drill" : "High"}</td></tr>
         <tr><td style="padding: 8px; border-bottom: 1px solid #e5e7eb; font-weight: bold;">Details</td><td style="padding: 8px; border-bottom: 1px solid #e5e7eb;">${reason}</td></tr>
       </table>
-      <p><a href="${logsUrl}" style="background-color: #dc2626; color: white; padding: 10px 16px; text-decoration: none; border-radius: 6px; display: inline-block;">View Vercel Runtime Logs</a></p>
+      <p><a href="${logsUrl}" style="background-color: #dc2626; color: white; padding: 10px 16px; text-decoration: none; border-radius: 6px; display: inline-block;">View Cloud Run logs</a></p>
     </div>
   `;
 
@@ -366,9 +366,9 @@ async function sendRecoveryEmail(params: RecoveryEmailParams): Promise<{ id: str
     `System: Tori`,
     `Environment: Production (turim.d2ryf.com)`,
     `Status: RECOVERED`,
-    `All probes passing: Next.js Liveness, Supabase Database Readiness, 4/4 Vercel Cron Jobs SLA.`,
+    `All probes passing: Next.js Liveness, database readiness, scheduled jobs SLA.`,
     `Recovered At: ${stableTimestamp} UTC`,
-    `Vercel Logs: ${logsUrl}`,
+    `Cloud Run logs: ${logsUrl}`,
   ].join("\n");
 
   const html = `
@@ -381,7 +381,7 @@ async function sendRecoveryEmail(params: RecoveryEmailParams): Promise<{ id: str
         <tr><td style="padding: 8px; border-bottom: 1px solid #e5e7eb; font-weight: bold;">Status</td><td style="padding: 8px; border-bottom: 1px solid #e5e7eb; color: #059669; font-weight: bold;">Operational (100% Green)</td></tr>
         <tr><td style="padding: 8px; border-bottom: 1px solid #e5e7eb; font-weight: bold;">Recovered At (UTC)</td><td style="padding: 8px; border-bottom: 1px solid #e5e7eb;">${stableTimestamp}</td></tr>
       </table>
-      <p><a href="${logsUrl}" style="background-color: #059669; color: white; padding: 10px 16px; text-decoration: none; border-radius: 6px; display: inline-block;">View Vercel Runtime Logs</a></p>
+      <p><a href="${logsUrl}" style="background-color: #059669; color: white; padding: 10px 16px; text-decoration: none; border-radius: 6px; display: inline-block;">View Cloud Run logs</a></p>
     </div>
   `;
 
@@ -461,7 +461,7 @@ export async function runProductionMonitor(options: MonitorOptions = {}): Promis
     failureReasons.push(
       options.simulate === "database"
         ? "Simulated database probe failure"
-        : "Supabase database unreachable or query timed out"
+        : "Database unreachable or query timed out"
     );
   }
 
@@ -475,6 +475,7 @@ export async function runProductionMonitor(options: MonitorOptions = {}): Promis
       { job: "outbox", lastOk: new Date(Date.now() - 3600_000).toISOString(), ageMinutes: 60, failed24h: 3, stale: true },
       { job: "reminders", lastOk: new Date().toISOString(), ageMinutes: 5, failed24h: 0, stale: false },
       { job: "waitlist", lastOk: new Date().toISOString(), ageMinutes: 2, failed24h: 0, stale: false },
+      { job: "payments", lastOk: new Date().toISOString(), ageMinutes: 2, failed24h: 0, stale: false },
       { job: "maintenance", lastOk: new Date().toISOString(), ageMinutes: 120, failed24h: 0, stale: false },
     ];
     failingComponents.push("cron:outbox");

@@ -1,5 +1,5 @@
 import "server-only";
-import type { SupabaseClient } from "@/lib/db-stub";
+import type { DbClient } from "@/lib/db/types";
 import type { AnalyticsEventType } from "./types";
 
 /**
@@ -18,7 +18,7 @@ export function sanitizePayload(payload: Record<string, unknown>): Record<string
 }
 
 export async function recordAnalyticsEvent(
-  supabase: SupabaseClient,
+  db: DbClient,
   params: {
     businessId: string;
     eventType: AnalyticsEventType;
@@ -28,7 +28,7 @@ export async function recordAnalyticsEvent(
 ): Promise<boolean> {
   try {
     const cleanPayload = sanitizePayload(params.payload ?? {});
-    const { error } = await supabase.from("analytics_events").insert({
+    const { error } = await db.from("analytics_events").insert({
       business_id: params.businessId,
       event_type: params.eventType,
       meta: cleanPayload,

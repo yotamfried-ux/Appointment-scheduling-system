@@ -1,12 +1,10 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { extractLink, waitForMail } from "./helpers/mail";
+import { newAccount } from "./helpers/identity";
 
 // Visual-integrity checks on the REAL (authenticated) pages: no horizontal overflow, WCAG 2.2 AA via axe, and
 // symmetry — a container that is meant to be centered has equal start/end margins inside its parent.
-test.skip(!process.env.E2E_REAL_SUPABASE, "needs local Supabase: `npm run db:start && source scripts/local-env.sh`");
 
-const PW = "Correct-Horse-Battery-9";
 const axe = (page: Page) => new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
 
 async function expectNoOverflow(page: Page, where: string) {
@@ -53,18 +51,9 @@ test("real pages: no overflow, no axe violations, balanced layout (mobile + desk
   await check(page, "home", ["main#main"]);
   await page.goto("/auth/login");
   await check(page, "login", ["main#main"]);
-  await page.goto("/auth/sign-up");
-  await check(page, "sign-up", ["main#main"]);
-
-  // owner journey
   const email = `visual+${Date.now()}${Math.floor(Math.random() * 1e4)}@example.com`;
-  await page.getByLabel("אימייל").fill(email);
-  await page.getByLabel("סיסמה", { exact: true }).fill(PW);
-  await page.getByLabel("אימות סיסמה").fill(PW);
-  await page.getByRole("button", { name: "יצירת חשבון" }).click();
-  await page.waitForURL(/sign-up-success/);
-  await check(page, "sign-up-success", ["main#main"]);
-  await page.goto(extractLink((await waitForMail(email)).html, "/auth/confirm"));
+  await newAccount(page.context(), email);
+  await page.goto("/onboarding");
 
   await page.getByLabel("שם העסק").fill("Same Name Studio With A Really Long Business Name kpxzaxqwe");
   await page.getByLabel("טלפון ליצירת קשר").fill("050-1234567");
@@ -91,9 +80,6 @@ test("real pages: no overflow, no axe violations, balanced layout (mobile + desk
 
   await page.goto("/settings/security");
   await check(page, "security", ["main#main"]);
-  await page.getByTestId("mfa-start").click();
-  await page.getByTestId("mfa-secret").waitFor();
-  await check(page, "security / MFA enrol", ["main#main", 'form[class*="max-w-sm"]']);
 });
 
 test("auth split layout: the dark panel's content block is centered in its panel", async ({ page, isMobile }) => {

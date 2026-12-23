@@ -110,7 +110,8 @@ async function sendOne(row: Claimed, provider: EmailPort, s: RunSummary, now: Da
       : ctx.offer
         ? signToken({ appointmentId: ctx.offer.entryId, scope: "wl_view", ttlSeconds: ttl })
         : signToken({ appointmentId: ctx.appointment!.id, scope: "view", ttlSeconds: ttl });
-  const message = render(ctx, { appUrl: appUrl(), manageToken }, now);
+  const deposit = ctx.type === "booking_received" && ctx.appointment ? await rpc<{ token: string } | null>("deposit_open", { p_appointment: ctx.appointment.id }) : null;
+  const message = render(ctx, { appUrl: appUrl(), manageToken, ...(deposit ? { depositPath: `/pay/${deposit.token}` } : {}) }, now);
   try {
     const fromName = isRegistration ? "ניהול יומן ותורים" : ctx.recipient === "customer" ? ctx.business.name : undefined;
     const sent = await provider.send({ to, fromName, subject: message.subject, html: message.html, text: message.text, idempotencyKey: `notif-${row.id}`, attempt: row.attempts });

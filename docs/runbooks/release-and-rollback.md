@@ -1,77 +1,48 @@
-# Release Governance & Rollback Runbook (`GATE-25`)
+# Release and rollback
 
-## 1. Governance Architecture & Platform Constraint
+A merge to `main` releases itself: `.github/workflows/deploy.yml` (adapted from OR-system). Production is the Cloud Run service `tori-appointments-staging` in `tori-appointments-d2r`, database `tori_db` on `d2r-management:us-central1:d2r-shared-pg`.
 
-- **Repository:** `yotamfried-ux/Appointment-scheduling-system` (`visibility: private`, `default_branch: main`)
-- **Platform Constraint ($0 Additional Cost Rule):**
-  - Querying GitHub REST API `GET /repos/yotamfried-ux/Appointment-scheduling-system/branches/main/protection` and `GET /repos/yotamfried-ux/Appointment-scheduling-system/rulesets` returns:
-    ```json
-    {
-      "message": "Upgrade to GitHub Pro or make this repository public to enable this feature.",
-      "documentation_url": "https://docs.github.com/rest/branches/branch-protection#get-branch-protection",
-      "status": "403"
-    }
-    ```
-  - Because the repository is private on a GitHub Free account and the project enforces a strict **$0 additional monthly cost** requirement, GitHub's server-side branch protection rulesets are unavailable without either upgrading to GitHub Pro ($4/mo) or making the proprietary SaaS repository public.
+## 1. What a release does
+1. **preflight** – is this the newest commit of `main`, is it already live, does the service have every setting listed in `docs/infrastructure/manifest.json` (names only) and no test switch.
+2. **checks** – `ci.yml`: lint, types, unit, build, database tests on a real PostgreSQL, browser tests on phone and desktop.
+3. **image** – built once (`docker/Dockerfile`), addressed by digest, scanned for critical vulnerabilities.
+4. **release** – `scripts/db/migrate-live.sh plan`; when something is missing: a Cloud SQL backup, then each file in its own transaction together with its row in `private.schema_migrations`. Then a revision **without traffic**, live checks on its private address (`tests/cloud`), traffic, and the same checks on the public address plus the sign-in page.
 
-## 2. Compensating Governance Controls (Verified)
+If a step fails before the traffic step, visitors stay on the previous revision. If only the last check fails, the new revision is already serving: decide with §3.
 
-To enforce strict production governance without paid GitHub tiers, Tori implements a 4-layer compensating control verified by `node scripts/verify-governance.mjs`:
+Changes to `docs/**` and `*.md` alone do not release. By hand: Actions → Deploy → Run workflow on `main` (`force` releases a commit that is already live).
 
-1. **Mandatory Pull Request + Operator Approval Gate:**
-   - All runtime, database, security, and cron changes are developed on feature branches (e.g., PR #50 `a3f3f1a`, PR #51 `42fad00`) and reviewed by **CodeRabbit AI** + **Principal Engineering Audit** before merge.
-   - Merging to `main` requires explicit written operator authorization in the release transcript (`"תמזג"` for PR #50; `"מאשר לך להמשיך למה שנשאר"` for PR #51).
-2. **10 Mandatory CI & Security Check Suites on Every PR and `main` Commit:**
-   - `.github/workflows/ci.yml`:
-     1. `DB (migrations · pgTAP · schema lint)`
-     2. `Lint · Types · Unit · Build`
-     3. `E2E (Playwright · mobile + desktop · axe)`
-   - `.github/workflows/security.yml`:
-     4. `CodeQL (JS/TS)`
-     5. `Secrets (Gitleaks)`
-     6. `Dependencies + Config (Trivy)`
-     7. `OSV-Scanner`
-     8. `Licences + SBOM`
-3. **Code Ownership Matrix (`.github/CODEOWNERS`):**
-   - Covers all 15 critical paths (`/supabase/migrations/`, `/supabase/tests/`, `/.github/`, `/proxy.ts`, `/next.config.ts`, `/vercel.json`, `/lib/security/`, `/platform/`, `/app/api/jobs/`, `/app/api/admin/`, `/app/api/webhooks/`, `/modules/booking/`, `/modules/tenancy/`, `/docs/05-security-architecture.md`, `/docs/runbooks/`).
-4. **Automated Post-Release Code Integrity Verification (`scripts/verify-governance.mjs`):**
-   - Verifies that `git diff --name-only 42fad007a70d5c15b87b4761b90745947522a838..HEAD` contains **zero** unauthorized runtime code modifications outside documentation/governance paths.
+## 2. One-time setup (owner)
+1. In [Cloud Shell](https://shell.cloud.google.com), as an owner of both Google projects:
+   ```bash
+   gh auth login   # optional: then the script also sets the two GitHub secrets
+   git clone https://github.com/yotamfried-ux/Appointment-scheduling-system && cd Appointment-scheduling-system
+   bash scripts/ops/setup-github-deploy.sh
+   ```
+   It shows what it will create and asks before doing it. It asks once for the address of the database as the role that owns the tables; that value goes straight to Secret Manager. If a secret already holds it, answer `secret:NAME`. It also creates the scheduled jobs that are missing (`docs/runbooks/jobs.md`).
+2. Only if you skipped `gh auth login`: add the two names it prints as repository secrets: `GCP_WIF_PROVIDER`, `GCP_DEPLOYER_SA`. They are not keys: Google accepts them only from `deploy.yml` on `main` of this repository.
+3. Keep a copy of `PAYMENTS_ENCRYPTION_KEY` (Secret Manager) in a safe place. Losing it means every business connects its payment provider again.
+4. `gcloud builds triggers list --project tori-appointments-d2r` should be empty. A trigger on `cloudbuild.yaml` would be a second, unchecked way to deploy.
 
-### Verification Command
+**NOT TESTED against Google Cloud**: the workflow and the setup script were written and rehearsed without cloud access (image, migrations and live checks ran locally; the setup ran against a recording stand-in for `gcloud`).
+
+## 3. Rollback
+**The application, under a minute.** Every release stays as a revision:
 ```bash
-node scripts/verify-governance.mjs
+P="--project tori-appointments-d2r --region us-central1"
+gcloud run revisions list --service tori-appointments-staging $P
+gcloud run services update-traffic tori-appointments-staging $P --to-revisions=<previous revision>=100
+curl -s https://tori-appointments-staging-22krbig4zq-uc.a.run.app/api/health   # releaseSha = the commit that answers
 ```
+Then revert the commit on `main` through a pull request; otherwise the next merge brings it back.
 
----
+**The database is forward-only.** Never drop or reset. A bad function or policy is fixed by a new file in `db/migrations/`. A file that was applied may not be edited: the release stops on a changed checksum. New migrations must keep the previous revision working (add first, remove in a later release), because it serves while they run.
 
-## 3. Production Rollback Runbook
+**Releases when Actions is unavailable:** apply the migrations (`DB_URL=... scripts/db/migrate-live.sh plan`, then `apply`, through the Cloud SQL Auth Proxy, after a backup), then `gcloud builds submit --config cloudbuild.yaml --substitutions=_MIGRATIONS_APPLIED=yes .`
 
-### 3.1 Instant Application Rollback (Vercel Production)
-Every production deployment on `main` is retained as an immutable Vercel deployment with `isRollbackCandidate: true`:
-- **Current Production Deployment (Docs + Governance HEAD):** `dpl_EZgUmSr96VmPaMekHr6Wt9NYSdsb` (`fdbde55`)
-- **Verified Code Release Deployment (PR #51):** `dpl_J5rXmAkq329HKBHf3jdXesBj2FXW` (`42fad00`)
-- **Previous Baseline Deployment (PR #50):** `dpl_5NphQfeFowS4xY6cZqW1sT9vB2mK` (`a3f3f1a`)
+## 4. Emergency switches
+- **Stop outgoing mail and jobs:** pause the Cloud Scheduler jobs (`docs/runbooks/jobs.md`). Bookings continue; messages wait in `notification_log`.
+- **Suspend one business:** `POST /api/admin/business/suspension` (platform admin with a second factor).
 
-**Procedure (< 60 seconds RTO):**
-1. Via Vercel Dashboard (`appointment-scheduling-system` -> **Deployments**) or Vercel CLI/API, locate the target deployment with `isRollbackCandidate: true` (e.g., `dpl_J5rXmAkq329HKBHf3jdXesBj2FXW`).
-2. Select **Instant Rollback** (or promote alias `turim.d2ryf.com` to the target deployment).
-3. Verify `GET https://turim.d2ryf.com/api/health` (`200`) and `GET https://turim.d2ryf.com/api/ready` (`200`).
-
-### 3.2 Git Revert Rollback
-If a code change on `main` must be reverted at the source level:
-```bash
-git checkout -b revert/release-<sha> main
-git revert --no-edit <commit-sha>
-git push -u origin revert/release-<sha>
-gh pr create --title "revert: rollback <commit-sha>" --body "Emergency rollback"
-```
-Wait for CI checks to pass (or merge immediately during a P1 incident with operator approval) and verify the resulting Vercel Production deployment reaches `READY`.
-
-### 3.3 Database Migration Roll-Forward Policy (Forward-Only)
-All 51 PostgreSQL migrations in `supabase/migrations/` are **forward-only** to protect live tenant data (`businesses`, `appointments`, `customers`, `audit_log`):
-- **Never** run `DROP TABLE` or destructive down-migrations against `abhadytskhgwkrlmceew`.
-- If a newly introduced RPC or policy causes a regression, apply a new forward migration (`supabase/migrations/<timestamp>_fix_<name>.sql`) that restores the previous function body (`CREATE OR REPLACE FUNCTION ...`) or RLS policy definition, test it against local PostgreSQL (`scripts/drills/restore.sh`), and apply via `supabase db push` or Supabase MCP `apply_migration`.
-
-### 3.4 Emergency Kill-Switches
-- **Pause Outbound Emails / Cron Jobs:** Rotate or clear `CRON_SECRET` / `RESEND_API_KEY` in Vercel Environment Variables (`Production`), or pause cron execution while preserving incoming bookings in `public.appointments` and queued rows in `public.notification_log`.
-- **Suspend a Compromised or Abusive Tenant:** Use the Platform Admin endpoint `POST /api/admin/business/suspension` (requires MFA `aal2` + `platform_admins` membership) to immediately suspend public booking for a specific `business_id` without affecting other tenants.
+## 5. Governance
+Changes reach `main` through a pull request, with CODEOWNERS on migrations, workflows, security and payments. `scripts/verify-governance.mjs` compares with the release of PR #51 and is kept as a record of that release; it fails by design after any later code change.

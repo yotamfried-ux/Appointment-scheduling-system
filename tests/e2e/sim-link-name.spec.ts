@@ -4,7 +4,6 @@ import { admin, loginAs, makeBusiness, rand, signedInOwner } from "./helpers/bus
 // SIM 3 · The link name, start to finish, as the owner lives it: she chooses it while setting up, the booking page works at once (nobody presses "publish"),
 // later she renames it (new address works, old address leads to it), and a name that is taken or malformed is refused with a Hebrew sentence.
 // Old behaviour: the name was generated and the page answered 404 until the owner found and pressed the publish button.
-test.skip(!process.env.E2E_REAL_SUPABASE, "needs local Supabase: `npm run db:start && source scripts/local-env.sh`");
 
 test("choose the name in onboarding, live at once, rename in settings, old address redirects, refused names explain themselves", async ({ page, request }) => {
   const other = await makeBusiness("barber"); // somebody else already owns this name

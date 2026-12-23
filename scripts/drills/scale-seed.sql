@@ -1,12 +1,12 @@
 -- Growth drill (docs/runbooks/db-growth-and-cost.md): 200 businesses with ~4,000 appointments each (800k appointments, 80k customers, 800k messages, ~1 GB) in the LOCAL database.
--- Seed only: triggers/foreign keys are skipped, the rows are consistent by construction. Never run against a cloud project. Remove with `npx supabase db reset`.
+-- Seed only: triggers/foreign keys are skipped, the rows are consistent by construction. Never run against a cloud project. Remove by building the database again (scripts/db/local-postgres.sh).
 \timing on
 set session_replication_role = replica;      -- seed only: skip triggers/FK checks (data below is consistent by construction)
 begin;
 -- 200 businesses, each with an owner, 3 people, 6 services, 400 customers, 4000 appointments and a message per appointment
 -- All UUIDs are RFC 4122 v4 compliant (version 4 in 3rd block, variant 'a' in 4th block)
-insert into auth.users (id, aud, role, email, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
-select ('00000000-0000-4000-a001-' || lpad(n::text, 12, '0'))::uuid, 'authenticated', 'authenticated', 'scale-' || n || '@example.com', now(), '{}', '{}', now(), now() from generate_series(1, 200) n;
+insert into public.app_users (id, tenant_id, firebase_uid, email, email_confirmed_at)
+select ('00000000-0000-4000-a001-' || lpad(n::text, 12, '0'))::uuid, 'tori-local', 'scale-' || n, 'scale-' || n || '@example.com', now() from generate_series(1, 200) n;
 insert into public.businesses (id, slug, name, kind, created_by, published_at)
 select ('00000000-0000-4000-a002-' || lpad(n::text, 12, '0'))::uuid, 'scale-' || n, 'עסק ' || n, 'barber', ('00000000-0000-4000-a001-' || lpad(n::text, 12, '0'))::uuid, now() from generate_series(1, 200) n;
 insert into public.business_members (business_id, user_id, role)

@@ -1,4 +1,7 @@
 # Tori / D2R — Israeli regulatory assessment (working counsel brief)
+
+> **2026-12-22:** this document was written before the move to Google Cloud and is kept as a record. Where it says Supabase read Cloud SQL and Identity Platform; where it says Vercel read Cloud Run and Cloud Scheduler. Current facts: [INFRASTRUCTURE.md](../../INFRASTRUCTURE.md).
+
 Date: 2026-11-14 (initial draft: 2026-11-11). Status: ENGINEERING & CONTRACT HARDENING IMPLEMENTED (`2026-11-14`) — external Israeli counsel sign-off still pending (`D-10`).
 
 ## Confirmed operating facts

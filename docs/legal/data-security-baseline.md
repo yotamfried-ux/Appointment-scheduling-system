@@ -6,7 +6,7 @@ Engineering evidence only. It maps what the product and the operation do to the 
 |---|---|---|---|
 | Who may reach the data (access list) | each business sees only its own rows (RLS enabled and forced on every table); roles owner/admin/staff; platform admins in a separate table with MFA required | pgTAP isolation tests, permission matrix e2e, `private.lint_violations()` empty | a written access register of the *people* with dashboard access (today: the owner only) |
 | Strong sign-in | passwords checked for length, MFA (TOTP) for owners and required for admin actions, uniform login/reset answers | `mfa.spec`, `auth-journey.spec` | leaked-password protection switch (done by the owner on the production project: confirm in the evidence file) |
-| Logging and audit | append-only audit log of management actions; request ids; no personal data in logs | `audit_log`, security review 2026-10-21 | log retention at Vercel/Supabase unknown (see processors) |
+| Logging and audit | append-only audit log of management actions; request ids; no personal data in logs | `audit_log`, security review 2026-10-21 | log retention in Google Cloud not verified (see processors) |
 | Encryption | HTTPS only (HSTS), provider disk encryption | response headers verified on the production domain 2026-10-21 | provider statements not collected |
 | Segregation of duties / secrets | secrets only in the host environment; the browser never receives the secret key (bundle check in CI) | `check:bundle`, `check:env`, Gitleaks | rotation schedule |
 | Backups and restore | provider daily backups; logical restore rehearsal | `scripts/drills/restore.sh` | point-in-time restore drill on the production project (B8) |

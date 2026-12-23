@@ -1,14 +1,14 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { Button } from "@/components/ui/button";
-import { createClient } from "@/lib/supabase/server";
+import { createClient } from "@/lib/db/server";
 import { checkSession } from "@/lib/auth/live-session";
 import { LogoutButton } from "./logout-button";
 
 export async function AuthButton() {
   const t = await getTranslations("nav");
-  const supabase = await createClient();
-  const { data } = await supabase.auth.getClaims();
+  const db = await createClient();
+  const { data } = await db.auth.getClaims();
   const user = data?.claims;
 
   if (!user) {
@@ -24,7 +24,7 @@ export async function AuthButton() {
     );
   }
 
-  const gate = await checkSession(supabase, user).catch(() => null);
+  const gate = await checkSession(db, user).catch(() => null);
   if (!gate?.live) {
     return (
       <div className="flex items-center gap-2">

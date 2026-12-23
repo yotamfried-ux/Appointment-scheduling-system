@@ -49,7 +49,7 @@ test.describe("ICS for the customer (CAL-05)", () => {
     // the instant is right, in UTC, whatever the local offset on that day is
     expect(field(ics, "DTSTART")).toBe(stamp(israelToUtc(bk.date, bk.time)));
     expect(field(ics, "DTEND")).toBe(stamp(israelToUtc(bk.date, bk.endTime)));
-    expect(field(ics, "UID")).toBe(`${bk.id}@127.0.0.1:3100`);
+    expect(field(ics, "UID")).toBe(`${bk.id}@localhost:3100`);
     expect(field(ics, "STATUS")).toBe(bk.status === "confirmed" ? "CONFIRMED" : "TENTATIVE");
     expect(field(ics, "SUMMARY")).toContain(icsEscape(b.services[0].name));
     // nothing private rides along: the file points at the business's public page, never at the private link
@@ -164,7 +164,7 @@ test.describe("no tracking without consent (CMP-01, BKG-17)", () => {
   test("anonymous visitors get no cookies and the browser talks to no one but this site; owners get only the session cookie", async ({ page, request, context }) => {
     const b = await makeBusiness("barber");
     const { bk } = await booked(request, b);
-    const origin = new URL(page.url() === "about:blank" ? "http://127.0.0.1:3100" : page.url()).host;
+    const origin = new URL(page.url() === "about:blank" ? "http://localhost:3100" : page.url()).host;
     const foreign = new Set<string>();
     page.on("request", (r) => {
       const u = new URL(r.url());
@@ -190,11 +190,11 @@ test.describe("no tracking without consent (CMP-01, BKG-17)", () => {
     const cookies = await context.cookies();
     expect(cookies.length).toBeGreaterThan(0);
     for (const c of cookies) {
-      expect(c.name, "only the auth session cookie").toMatch(/^sb-.+-auth-token(\.\d+)?$/);
+      expect(c.name, "only the auth session cookie").toMatch(/^tori_session$/);
       expect(c.httpOnly).toBe(true);
       expect(c.sameSite).toBe("Lax");
     }
-    expect([...foreign].filter((h) => !h.startsWith("127.0.0.1:54321")), "owners' pages talk to this site (and at most the auth host)").toEqual([]);
+    expect([...foreign], "owners' pages talk to this site").toEqual([]);
   });
 });
 

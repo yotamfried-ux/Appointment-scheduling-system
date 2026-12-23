@@ -4,7 +4,7 @@ One real business (the owner's mother), no payment, started on `https://turim.d2
 
 ## Before she signs up
 - [ ] the owner signed up once himself and the verification e-mail arrived from `@mail.d2ryf.com` with a working link
-- [ ] Supabase Auth: Site URL and Redirect URL are `https://turim.d2ryf.com`, SMTP is Resend, leaked-password protection is on
+- [ ] Identity Platform: `turim.d2ryf.com` is an authorised domain (`auth-emails.md`)
 - [ ] the Resend webhook points at `https://turim.d2ryf.com/api/webhooks/resend`
 
 ## She signs up
@@ -13,7 +13,7 @@ One real business (the owner's mother), no payment, started on `https://turim.d2
 3. Every new business starts with a 14-day trial of the full plan. A pilot business must not hit the end of the trial: give it a free plan (next section) the same day.
 
 ## Free plan for the pilot (no payment, no end date)
-Run once in the Supabase SQL editor of the production project after she has created her business. It uses the product's own subscription table and leaves a note in the audit log.
+Run once on `tori_db` (Cloud SQL Studio) after she has created her business. It uses the product's own subscription table and leaves a note in the audit log.
 ```sql
 -- 1. find her business
 select b.id, b.slug, b.name, u.email
@@ -44,5 +44,5 @@ Check: she opens Settings, subscription: it must show an active plan, no trial c
 
 ## Watch during the first two weeks
 - the e-mail log: bounces or complaints in the Resend dashboard
-- `select * from job_status` (job heartbeats) and the Vercel runtime errors
+- `select * from job_status` (job heartbeats) and the errors in Cloud Logging
 - the first real customer booking and its confirmation e-mail, end to end (check 19 on the production domain)

@@ -4,6 +4,7 @@ import { getTranslations } from "next-intl/server";
 import { AppShell, WIDE } from "@/components/app-shell";
 import { BarChart, type BarPoint } from "@/components/charts/bar-chart";
 import { StatStrip } from "@/components/lab/dashboard/stat-strip";
+import { PaymentSummary } from "@/components/owner/payment-summary";
 import { OwnerNav } from "@/components/owner/owner-nav";
 import { EmptyState } from "@/components/patterns/empty-state";
 import { PageHeader } from "@/components/patterns/page-header";
@@ -14,7 +15,8 @@ import { myBilling } from "@/modules/billing/entitlements";
 import { IsoDate } from "@/lib/api/contracts";
 import { formatDayLabel } from "@/lib/lab/booking-data";
 import { formatMoney, formatPercent, resolvePeriod, type Preset } from "@/modules/reports/metrics";
-import { MAX_RANGE_DAYS, report, requireAdmin } from "@/modules/reports/service";
+import { loadConnection } from "@/modules/payments/service";
+import { MAX_RANGE_DAYS, paymentReport, report, requireAdmin } from "@/modules/reports/service";
 import { systemClock, zonedParts } from "@/platform/clock";
 
 export const metadata = { title: "דוחות", robots: { index: false, follow: false } };
@@ -43,7 +45,9 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
     else rangeError = true; // fall back to the default period and say so
   }
 
-  const [r, billing] = await Promise.all([report(ctx, period.from, period.to), myBilling(ctx)]);
+  // Without a payment provider we cannot know who paid, so there are no payment figures at all (PAY-09).
+  const connection = await loadConnection(ctx);
+  const [r, money, billing] = await Promise.all([report(ctx, period.from, period.to), connection ? paymentReport(ctx, period.from, period.to) : null, myBilling(ctx)]);
   const up = await getTranslations("billing.upsell");
   const k = r.kpis;
   const isAdmin = (() => { try { requireAdmin(ctx); return true; } catch { return false; } })();
@@ -93,6 +97,8 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
           <bdi>{formatDayLabel(period.from, "date")}</bdi> – <bdi>{formatDayLabel(period.to, "date")}</bdi>
         </p>
       </section>
+
+      {connection && money && (connection.status === "ok" || money.since) && (!empty || money.receivedCents) ? <PaymentSummary r={money} from={period.from} automatic={connection.provider !== "link"} /> : null}
 
       {empty ? (
         <EmptyState icon={<BarChart3 className="size-6" />} title={t("emptyTitle")} description={t("emptyDesc")} className="" />

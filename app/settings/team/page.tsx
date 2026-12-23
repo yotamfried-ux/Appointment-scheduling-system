@@ -12,14 +12,14 @@ export const metadata = { title: "צוות", robots: { index: false, follow: fal
 
 export default async function TeamPage() {
   const t = await getTranslations("settings.team");
-  const { supabase } = await requireUser();
-  const business = (await listMyBusinesses(supabase))[0];
+  const { db } = await requireUser();
+  const business = (await listMyBusinesses(db))[0];
   if (!business) redirect("/onboarding");
   const [people, rules, serviceStaff, services] = await Promise.all([
-    listTeam(supabase, business.id),
-    loadStaffRules(supabase, business.id),
-    loadServiceStaff(supabase, business.id),
-    listServices(supabase, business.id),
+    listTeam(db, business.id),
+    loadStaffRules(db, business.id),
+    loadServiceStaff(db, business.id),
+    listServices(db, business.id),
   ]);
   return (
     <SettingsPage email={business.name} title={t("title")} description={t("subtitle")}>

@@ -41,16 +41,16 @@
     },
     {
       "layer": "CI/CD",
-      "name": "Google Cloud Build + GitHub Actions",
-      "resource": "cloudbuild.yaml, .github/workflows/ci.yml",
-      "status": "ACTIVE"
+      "name": "GitHub Actions",
+      "resource": ".github/workflows/deploy.yml, ci.yml; cloudbuild.yaml is the emergency path",
+      "status": "CONFIGURED_NOT_RUN"
     }
   ],
   "retired_providers": [
     {
       "name": "Supabase",
       "status": "RETIRED",
-      "note": "appointment-system-frankfurt migrated to Cloud SQL tori_db (29/29 tables). Historical supabase/migrations/*.sql retained as PostgreSQL schema source."
+      "note": "appointment-system-frankfurt migrated to Cloud SQL tori_db (29/29 tables). Migrations moved to db/migrations (2026-12-22)."
     },
     {
       "name": "Vercel",
@@ -66,7 +66,13 @@
     "CRON_SECRET",
     "RESEND_API_KEY",
     "RESEND_WEBHOOK_SECRET",
-    "EMAIL_FROM"
+    "EMAIL_FROM",
+    "SERVICE_DATABASE_URL",
+    "FIREBASE_PROJECT_ID",
+    "FIREBASE_TENANT_ID_TORI",
+    "NOTIFICATIONS_PEPPER",
+    "BILLING_PROVIDER",
+    "PAYMENTS_ENCRYPTION_KEY"
   ],
   "evidence": [
     "gcloud run services list --project=tori-appointments-d2r",
@@ -74,6 +80,19 @@
     "gcloud secrets list --project=tori-appointments-d2r"
   ],
   "unresolved_questions": [
-    "Custom domain cutover (turim.d2ryf.com) and removal of transitional SUPABASE_* env vars."
+    "Custom domain cutover (turim.d2ryf.com) and removal of transitional SUPABASE_* env vars.",
+    "Stage 17 migrations 20261222000000, 20261222010000, 20261222020000 and 20261222030000 are applied by the first run of deploy.yml.",
+    "Existence of the Cloud Scheduler jobs (docs/runbooks/jobs.md), including payments, is not verified from the repository."
+  ],
+  "optional_env_vars": [
+    "SUMIT_COMPANY_ID",
+    "SUMIT_API_KEY",
+    "PAYMENTS_ENCRYPTION_KEY_PREVIOUS",
+    "WHATSAPP_PHONE_NUMBER_ID",
+    "WHATSAPP_ACCESS_TOKEN",
+    "WHATSAPP_TEMPLATE_PAYMENT",
+    "WHATSAPP_TEMPLATE_DEPOSIT",
+    "WHATSAPP_TEMPLATE_LANGUAGE",
+    "WHATSAPP_API_VERSION"
   ]
 }

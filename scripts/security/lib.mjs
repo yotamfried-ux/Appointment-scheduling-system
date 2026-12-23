@@ -55,6 +55,37 @@ export async function login(label) {
     cookie,
     token: signedIn.idToken,
     user: { id: userId, firebaseUid: signedIn.localId, email },
+    ...databaseAs({ sub: userId, email, email_verified: true, tenant: FIREBASE_TENANT_ID, aal: "aal1" }),
+  };
+}
+
+const ident = (s) => `"${String(s).replaceAll('"', '""')}"`;
+/** The database exactly as the application would open it for this user (role tori_app, row level security): what a bug in the application could reach. */
+function databaseAs(claims) {
+  const query = async (sql, params = []) => {
+    const pool = createPgPool();
+    const c = await pool.connect();
+    try {
+      await c.query("begin");
+      await c.query("select set_config('app.current_user_id', $1, true), set_config('app.current_jwt', $2, true)", [claims.sub, JSON.stringify(claims)]);
+      const { rows } = await c.query(sql, params);
+      await c.query("commit");
+      return { data: rows, error: null };
+    } catch (error) {
+      await c.query("rollback").catch(() => {});
+      return { data: null, error };
+    } finally {
+      c.release();
+      await pool.end();
+    }
+  };
+  return {
+    rows: async (table, columns) => (await query(`select ${columns.map(ident).join(", ")} from public.${ident(table)}`)).data ?? [],
+    rpc: async (fn, args) => {
+      const names = Object.keys(args);
+      const r = await query(`select to_jsonb(t) as v from public.${ident(fn)}(${names.map((n, i) => `${ident(n)} => $${i + 1}`).join(", ")}) t`, names.map((n) => (args[n] !== null && typeof args[n] === "object" ? JSON.stringify(args[n]) : args[n])));
+      return r.error ? r : { data: r.data.length > 1 ? r.data.map((x) => x.v) : (r.data[0]?.v ?? null), error: null };
+    },
   };
 }
 

@@ -4,27 +4,29 @@ on:
     paths-ignore:
       - '**.md'
       - 'docs/**'
-  push:
-    branches: [main]
-    paths-ignore:
-      - '**.md'
-      - 'docs/**'
+  workflow_call: # deploy.yml runs these same checks on the commit it releases (that is also what runs on main)
+    secrets:
+      NEXT_PUBLIC_FIREBASE_API_KEY:
+        required: false
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
+env:
+  NEXT_TELEMETRY_DISABLED: "1"
 
 jobs:
   static:
     name: Lint · Types · Unit · Build
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with: { node-version: 22, cache: npm }
+        with: { node-version: 24, cache: npm }
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
@@ -35,3 +37,54 @@ jobs:
           NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: ${{ vars.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN || 'd2r-management.firebaseapp.com' }}
           NEXT_PUBLIC_FIREBASE_API_KEY: ${{ secrets.NEXT_PUBLIC_FIREBASE_API_KEY }}
       - run: npm run check:bundle
+
+  database:
+    name: DB (migrations · RLS · schema lint)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      TEST_DATABASE_ADMIN_URL: postgres://postgres:local-only@127.0.0.1:5432/postgres
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - name: Start the runner's own PostgreSQL 16
+        run: |
+          sudo systemctl start postgresql.service
+          sudo -u postgres psql -qc "alter user postgres password 'local-only'"
+      - run: npm run test:db
+
+  browser:
+    name: Browser (${{ matrix.suite.name }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        suite:
+          - { name: "app 1/2", run: "npm run test:browser -- --shard=1/2" }
+          - { name: "app 2/2", run: "npm run test:browser -- --shard=2/2" }
+          - { name: "e2e 1/4", run: "npm run test:e2e -- --shard=1/4" }
+          - { name: "e2e 2/4", run: "npm run test:e2e -- --shard=2/4" }
+          - { name: "e2e 3/4", run: "npm run test:e2e -- --shard=3/4" }
+          - { name: "e2e 4/4", run: "npm run test:e2e -- --shard=4/4" }
+    env:
+      TEST_DATABASE_ADMIN_URL: postgres://postgres:local-only@127.0.0.1:5432/postgres
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Start the runner's own PostgreSQL 16
+        run: |
+          sudo systemctl start postgresql.service
+          sudo -u postgres psql -qc "alter user postgres password 'local-only'"
+      - run: npm run build
+      - run: ${{ matrix.suite.run }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with: { name: "browser-${{ strategy.job-index }}", path: test-results/, retention-days: 7 }

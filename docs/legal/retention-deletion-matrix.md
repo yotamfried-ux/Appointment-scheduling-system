@@ -12,6 +12,6 @@ Status words: **PASS** = behavior proven by automated migration/unit/pgTAP/E2E t
 | Technical rows (`rate_counters` 1d, `token_uses` 1d, `booking_idempotency` 30d, `job_runs` 30d, `domain_events` 90d) | 1 to 90 days | `private.maintenance_impl()` daily cleanup | `20261021000000_maintenance.sql`, `20261040000000`, pgTAP | **PASS** |
 | `email_suppressions` | Indefinite hashed suppression record | None automatic (required to avoid re-mailing opted-out/bounced addresses) | Schema `20261016000000` | **DECISION / COUNSEL REVIEW** |
 | `audit_log` | Append-only ledger (actor UUID & action metadata, zero customer PII) | Append-only rule | `010_tenancy`, `110_identity_hardening`, `140_account_lifecycle` | **PASS** (retention horizon for counsel) |
-| Cloud backups (Supabase) & Vercel logs | Provider plan retention | Automated rolling expiry on provider platform | `docs/runbooks/restore.md`, `scripts/drills/restore.sh` | **PARTIAL / OWNER_ACTION** (production PITR restore + re-deletion drill `LR-08` scheduled) |
+| Cloud SQL backups & Cloud Logging | Provider plan retention | Automated rolling expiry on provider platform | `docs/runbooks/restore.md`, `scripts/drills/restore.sh` | **PARTIAL / OWNER_ACTION** (production PITR restore + re-deletion drill `LR-08` scheduled) |
 
 **Truthfulness rule**: Public privacy and DPA copy (`lib/legal/content.ts`, version `2026-11-14`) states that deleted data may persist in encrypted provider backups until automatic expiry and does not promise instantaneous erasure from immutable historical backups.

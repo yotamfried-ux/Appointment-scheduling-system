@@ -2,7 +2,7 @@
 
 # Appointment Scheduling System
 
-מערכת SaaS רב-דיירית לקביעת תורים לעסקים קטנים (בנייה מחדש של Project 8 על Supabase + Vercel).
+מערכת SaaS רב-דיירית לקביעת תורים לעסקים קטנים: Next.js על Google Cloud Run, PostgreSQL ב-Cloud SQL והתחברות דרך Google Identity Platform.
 
 ## מסמכים (שלב התכנון)
 1. [סיכום Project 8 ופיצ'רים](docs/01-project-8-summary.md)
@@ -16,11 +16,12 @@
 ## פיתוח מקומי
 ```bash
 npm ci
-npm run db:start                    # Supabase מקומי (Docker): DB, Auth, REST, מייל
-cp .env.example .env.local          # ואז: source scripts/local-env.sh
+npm run db:local                    # PostgreSQL מקומי: בונה מסד מהמיגרציות (מקבל כתובת מנהל ושם מסד)
+cp .env.example .env.local          # ולמלא כתובות מקומיות
 npm run dev
 ```
-בדיקות: `npm run check` (lint+types+unit) · `npm run build && npm run test:e2e` · `npm run db:test` · `npm run db:lint`.
+בדיקות: `npm run check` (lint+types+unit) · `npm run test:db` · `npm run build` ואז `npm run test:browser` ו-`npm run test:e2e`. בדיקות המסד והדפדפן צריכות `TEST_DATABASE_ADMIN_URL` של PostgreSQL מקומי.
+פריסה: מיזוג ל-`main` ([docs/runbooks/release-and-rollback.md](docs/runbooks/release-and-rollback.md)).
 כלים וסקילים: [docs/06-tooling-register.md](docs/06-tooling-register.md) · חוקי עבודה: [CLAUDE.md](CLAUDE.md).
 
 ## Authentication (Firebase / Identity Platform Multi-Tenant + TOTP)

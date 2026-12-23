@@ -147,7 +147,7 @@ vi.mock("@/modules/notifications/config", () => ({
 const { runProductionMonitor, resetMonitorStateForTesting, calculateBackoffMinutes } = await import("@/modules/notifications/monitor");
 const { authorizeMonitoring } = await import("@/lib/security/cron");
 
-describe("Vercel Production Monitor Hardened Quality & Security Suite", () => {
+describe("Production Monitor Hardened Quality & Security Suite", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockJobRunsStore = {};

@@ -20,12 +20,12 @@ import { resolve } from "node:path";
 
 const root = process.cwd();
 const REQUIRED_CODEOWNERS_PATHS = [
-  "/supabase/migrations/",
-  "/supabase/tests/",
+  "/db/migrations/",
+  "/db/tests/",
   "/.github/",
   "/proxy.ts",
   "/next.config.ts",
-  "/vercel.json",
+  "/cloudbuild.yaml",
   "/lib/security/",
   "/platform/",
   "/app/api/jobs/",

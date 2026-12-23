@@ -16,7 +16,7 @@ export default async function Page() {
         <ul className="grid gap-3" data-testid="cookie-list">
           {COOKIES_ESSENTIAL.map((c) => (
             <li key={c.name} className="rounded-lg border bg-card p-4 text-sm">
-              <p className="font-mono font-semibold" dir="ltr">{c.name}</p>
+              <p className="font-semibold"><bdi className="font-mono">{c.name}</bdi>{c.note ? <span className="font-normal text-muted-foreground"> · {c.note}</span> : null}</p>
               <p className="mt-1">{c.purpose}</p>
               <p className="mt-1 text-muted-foreground">{t("duration")}: {c.duration}</p>
             </li>

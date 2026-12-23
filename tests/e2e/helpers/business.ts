@@ -1,35 +1,29 @@
-import { createNotMigratedClient as createClient, type SupabaseClient } from "@/lib/db-stub";
+import type { DbClient } from "@/lib/db/types";
+import { clientOf, createUser, serviceClient, signIn, skipTutorial, visitorClient } from "./identity";
+import { ADMIN_DB } from "./stack";
 import { expect, type APIRequestContext } from "@playwright/test";
 import * as C from "../../../lib/api/contracts";
 import { kindHours } from "../../../lib/lab/onboarding";
 import { BUSINESS_KINDS, type BusinessKindId } from "../../../modules/tenancy/business-kind";
 
-// Fast, UI-independent fixtures for the public-booking specs: the owner is created through the auth admin API (service role) and
+// Fast, UI-independent fixtures for the public-booking specs: the owner is created directly and
 // the business through the REAL create_business RPC as that owner. The browser-driven onboarding is covered by tenancy/catalog specs.
-const URL_ = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-const KEY = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!;
-const SECRET = process.env.SUPABASE_SECRET_KEY!;
-export const PASSWORD = "Correct-Horse-Battery-9";
 export const rand = () => Math.random().toString(36).slice(2, 10).replace(/[0-9]/g, "x") + Math.random().toString(36).slice(2, 5).replace(/[0-9]/g, "y"); // ~11 letters: slugs must not collide across the many businesses a long-lived local database accumulates
 
-export const admin = () => createClient(URL_, SECRET, { auth: { persistSession: false } });
-export const anonClient = () => createClient(URL_, KEY, { auth: { persistSession: false } });
+export const admin = serviceClient;
+export const anonClient = visitorClient;
 
-export async function signedInOwner(label: string): Promise<{ db: SupabaseClient; email: string; userId: string }> {
+export async function signedInOwner(label: string): Promise<{ db: DbClient; email: string; userId: string }> {
   const email = `${label}+${Date.now()}${Math.floor(Math.random() * 1e4)}@example.com`;
-  const { data, error } = await admin().auth.admin.createUser({ email, password: PASSWORD, email_confirm: true });
-  expect(error).toBeNull();
-  const db = anonClient();
-  const r = await db.auth.signInWithPassword({ email, password: PASSWORD });
-  expect(r.error).toBeNull();
-  return { db, email, userId: data.user!.id };
+  const user = await createUser(email);
+  return { db: clientOf(user), email, userId: user.id };
 }
 
 export interface TestBusiness {
   slug: string;
   id: string;
   kind: BusinessKindId;
-  db: SupabaseClient;
+  db: DbClient;
   ownerEmail: string;
   services: { id: string; name: string; duration_minutes: number; buffer_minutes: number }[];
 }
@@ -51,15 +45,17 @@ export const todayLocal = (offsetDays = 0, tz = "Asia/Jerusalem") =>
   new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(Date.now() + offsetDays * 86_400_000));
 
 const RUN = Math.random().toString(36).slice(2, 8); // per-process, so the per-address mail limit (8/hour) is not shared between runs
-export const customer = (n = 1, over: Record<string, unknown> = {}) => ({ fullName: `×œ×§×•×— ×‘×“×™×§×” ${n}`, phone: `+97250${String(1000000 + n).slice(-7)}`, email: `c${n}.${RUN}@example.com`, ...over });
+export const customer = (n = 1, over: Record<string, unknown> = {}) => ({ fullName: `לקוח בדיקה ${n}`, phone: `+97250${String(1000000 + n).slice(-7)}`, email: `c${n}.${RUN}@example.com`, ...over });
 
-/** Sign the owner in through the real login form (cookies are set by the app, exactly as for a person). */
+/** The owner, signed in on this browser. Sign-in itself happens between the browser and Firebase, which does not exist here. */
 export async function loginAs(page: import("@playwright/test").Page, email: string) {
-  await page.goto("/auth/login");
-  await page.getByLabel("××™×ž×™×™×œ").fill(email);
-  await page.getByLabel("×¡×™×¡×ž×”", { exact: true }).fill(PASSWORD);
-  await page.getByRole("button", { name: "×›× ×™×¡×”", exact: true }).click();
-  await page.waitForURL(/\/(dashboard|onboarding)/);
+  await skipTutorial(page);
+  await signIn(page.context(), email);
+  // skipTutorial only reacts to an action; a scan or a screenshot right after navigation would catch the tutorial half open
+  const seen = sql(`select m.business_id from public.business_members m join public.app_users u on u.id = m.user_id where u.email = '${email.toLowerCase()}' limit 1`);
+  if (seen) await page.addInitScript((id) => { try { localStorage.setItem("tori_tutorial_seen", id); } catch { /* storage blocked */ } }, seen);
+  await page.goto("/dashboard");
+  await page.waitForURL(/\/(dashboard|onboarding|legal\/accept)/);
 }
 
 export const fakeIp = () => `10.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}`;
@@ -110,7 +106,7 @@ export async function firstDayWithSlots(request: APIRequestContext, b: TestBusin
 
 import { execFileSync } from "node:child_process";
 import { ACCEPTED } from "./terms";
-/** Time-travel and inspection against the local database (the same container the app uses). Test-only. */
+/** Time-travel and inspection against the local database (the one the app uses). Test-only. */
 export function sql(query: string): string {
-  return execFileSync("docker", ["exec", "supabase_db_appointment-scheduling-system", "psql", "-U", "postgres", "-At", "-c", query], { encoding: "utf8" }).trim();
+  return execFileSync("psql", [ADMIN_DB, "-qAt", "-c", query], { encoding: "utf8" }).trim();
 }

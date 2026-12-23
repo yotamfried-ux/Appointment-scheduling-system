@@ -1,5 +1,7 @@
 # Owner approval of the legal texts
 
+> **Version 2026-12-22 is NOT approved yet.** Engineering drafted it for stage 17 (payments to the business, paid subscription, support, Google Cloud hosting). It needs the owner's sentence below and a lawyer's review before launch, as the payments specification (§2) requires. Signed-in owners will be asked to accept it at `/legal/accept`.
+
 | | |
 |---|---|
 | Date | 2026-11-14 (initial approval: 2026-10-21) |

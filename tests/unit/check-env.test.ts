@@ -13,6 +13,10 @@ const good = {
   APP_URL: "https://tori-app.co.il",
   NEXT_PUBLIC_SITE_URL: "https://tori-app.co.il",
   BILLING_PROVIDER: "manual",
+  PAYMENTS_ENCRYPTION_KEY: "3q2+7wABAgMEBQYHCAkKCwwNDg8QERITFBUWFxgZGhs=",
+  WHATSAPP_PHONE_NUMBER_ID: "1055",
+  WHATSAPP_ACCESS_TOKEN: "EAAb91",
+  WHATSAPP_TEMPLATE_PAYMENT: "payment_request",
   NEXT_PUBLIC_LEGAL_CONTACT: "legal@tori-app.co.il",
   NEXT_PUBLIC_A11Y_CONTACT: "a11y@tori-app.co.il",
 } as Record<string, string>;
@@ -32,10 +36,21 @@ describe("production environment gate (OPS-08)", () => {
     expect(r.warnings.map((w) => w.name)).toContain("BILLING_PROVIDER");
   });
   it("every required variable, when missing, is an error naming that variable", () => {
-    for (const n of ["CLOUD_SQL_DATABASE_URL", "BOOKING_TOKEN_SECRET", "CRON_SECRET", "RESEND_API_KEY", "EMAIL_FROM", "RESEND_WEBHOOK_SECRET", "NOTIFICATIONS_PEPPER", "APP_URL", "NEXT_PUBLIC_SITE_URL"]) {
+    for (const n of ["CLOUD_SQL_DATABASE_URL", "BOOKING_TOKEN_SECRET", "CRON_SECRET", "RESEND_API_KEY", "EMAIL_FROM", "RESEND_WEBHOOK_SECRET", "NOTIFICATIONS_PEPPER", "PAYMENTS_ENCRYPTION_KEY", "APP_URL", "NEXT_PUBLIC_SITE_URL"]) {
       expect(names(run({ [n]: undefined })), n).toContain(n);
       expect(names(run({ [n]: "  " })), `${n} blank`).toContain(n);
     }
+  });
+  it("payments: a real encryption key, SUMIT keys when SUMIT collects, no sandbox, WhatsApp complete or absent", () => {
+    expect(names(run({ PAYMENTS_ENCRYPTION_KEY: "c2hvcnQ=" }))).toContain("PAYMENTS_ENCRYPTION_KEY");
+    expect(names(run({ PAYMENTS_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString("base64") }))).toContain("PAYMENTS_ENCRYPTION_KEY");
+    expect(names(run({ BILLING_PROVIDER: "sumit" }))).toEqual(expect.arrayContaining(["SUMIT_COMPANY_ID", "SUMIT_API_KEY"]));
+    expect(run({ BILLING_PROVIDER: "sumit", SUMIT_COMPANY_ID: "123456", SUMIT_API_KEY: "aB3dE5fG7hJ9" }).errors).toEqual([]);
+    expect(names(run({ GROW_SANDBOX: "1" }))).toContain("GROW_SANDBOX");
+    expect(names(run({ WHATSAPP_ACCESS_TOKEN: undefined }))).toContain("WHATSAPP_*");
+    const none = run({ WHATSAPP_PHONE_NUMBER_ID: undefined, WHATSAPP_ACCESS_TOKEN: undefined, WHATSAPP_TEMPLATE_PAYMENT: undefined });
+    expect(none.errors).toEqual([]);
+    expect(none.warnings.map((w) => w.name)).toContain("WHATSAPP_*");
   });
   it("placeholder and test-looking secrets are refused", () => {
     expect(names(run({ BOOKING_TOKEN_SECRET: "e2e-booking-token-secret-0123456789abcdef" }))).toContain("BOOKING_TOKEN_SECRET");

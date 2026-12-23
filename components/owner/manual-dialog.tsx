@@ -307,7 +307,7 @@ export function ManualDialog({
                   <Input
                     type="search"
                     autoComplete="off"
-                    placeholder="חיפוש לקוח קיים לפי שם או טלפון…"
+                    placeholder="לקוח קיים: שם או טלפון"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     className="ps-9 pe-3 text-sm h-10"

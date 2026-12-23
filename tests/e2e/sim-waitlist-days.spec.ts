@@ -8,7 +8,6 @@ import { ACCEPTED } from "./helpers/terms";
 // SIM 5 · The waitlist suggests the days. After choosing a service the customer sees the open days (full ones first, then days with room),
 // picks up to three, never has to remember a date; a closed day is not offered and the API refuses it. Two days joined = two entries.
 // Old behaviour: a bare date field.
-test.skip(!process.env.E2E_REAL_SUPABASE, "needs local Supabase: `npm run db:start && source scripts/local-env.sh`");
 
 test("the days are listed by themselves; full first; three at most; closed days never; two days make two entries", async ({ page, request }) => {
   await page.context().setExtraHTTPHeaders({ "x-forwarded-for": fakeIp() });

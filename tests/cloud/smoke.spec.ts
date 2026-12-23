@@ -12,9 +12,7 @@ const axe = (page: Page) => new AxeBuilder({ page }).withTags(["wcag2a", "wcag2a
 type Watch = { errors: string[]; failed: string[] };
 function watch(page: Page): Watch {
   const w: Watch = { errors: [], failed: [] };
-  // The Vercel toolbar that Vercel itself injects into Preview pages frames vercel.live and styles itself inline; our CSP (rightly) refuses both. That is Vercel's widget, not the product.
-  const vercelToolbar = (t: string) => /vercel\.live|Applying inline style violates/.test(t) && process.env.CLOUD_URL?.includes("vercel.app") === true;
-  page.on("console", (m) => m.type() === "error" && !vercelToolbar(m.text()) && w.errors.push(m.text().slice(0, 200)));
+  page.on("console", (m) => m.type() === "error" && w.errors.push(m.text().slice(0, 200)));
   page.on("pageerror", (e) => w.errors.push(`pageerror: ${e.message.slice(0, 200)}`));
   page.on("response", (r) => r.status() >= 500 && w.failed.push(`${r.status()} ${new URL(r.url()).pathname}`));
   // a request the browser itself cancelled (a navigation replacing a prefetch) is not a failure of the system
@@ -35,12 +33,39 @@ test.describe("the deployment is alive and configured", () => {
   test("we reach the application itself (not a login wall in front of it), and it is ready", async ({ request }) => {
     const health = await request.get("/api/health");
     const body = await health.text();
-    // Vercel "Deployment Protection" answers an anonymous visitor with its own login page (HTTP 200 after redirects). That is not our app:
-    // every later check would be testing Vercel's page. Say so plainly.
-    expect(body, "the address is behind Vercel Deployment Protection: disable it for Preview or add the VERCEL_BYPASS secret (Protection Bypass for Automation)").not.toMatch(/Log in to Vercel|vercel\.com\/login|<html/i);
-    expect(JSON.parse(body), "liveness").toEqual({ status: "ok" });
+    expect(body, "a web page answered instead of the application's health check").not.toMatch(/<html/i);
+    expect(JSON.parse(body), "liveness").toMatchObject({ status: "ok" });
+    if (process.env.CLOUD_SHA) expect(JSON.parse(body).releaseSha, "the commit that answers").toBe(process.env.CLOUD_SHA);
     const ready = await request.get("/api/ready");
-    expect(await ready.text(), "readiness (503 = a variable is missing or the database is unreachable: see the Vercel runtime log)").toBe('{"status":"ready"}');
+    expect(await ready.text(), "readiness (503 = a variable is missing or the database is unreachable: see the Cloud Run log)").toBe('{"status":"ready"}');
+  });
+});
+
+test.describe("what must be closed", () => {
+  test("owner pages lead to sign-in; owner, admin and job endpoints refuse; test-only screens do not exist", async ({ request }) => {
+    for (const p of ["/dashboard", "/customers", "/reports", "/settings/services", "/admin"]) {
+      const r = await request.get(p, { maxRedirects: 0 });
+      expect([302, 303, 307, 308], p).toContain(r.status());
+      expect(r.headers().location, p).toContain("/auth/login");
+    }
+    for (const p of ["/api/owner/appointments?date=2026-01-01", "/api/owner/payments", "/api/admin/export", "/api/jobs/outbox", "/api/jobs/payments"]) expect((await request.get(p)).status(), p).toBe(401);
+    for (const p of ["/api/lab/slots", "/.env", "/.git/config"]) expect((await request.get(p)).status(), p).toBe(404);
+  });
+  test("security headers are present", async ({ request }) => {
+    const h = (await request.get("/")).headers();
+    expect(h["content-security-policy"]).toMatch(/script-src[^;]*'nonce-/);
+    expect(h["strict-transport-security"]).toBeTruthy();
+    expect(h["x-frame-options"]).toBe("DENY");
+    expect(h["x-powered-by"]).toBeUndefined();
+  });
+  test("nothing on the public pages points at a retired provider", async ({ page }) => {
+    const hosts = new Set<string>();
+    page.on("request", (r) => hosts.add(new URL(r.url()).host));
+    for (const p of ["/", "/auth/login", "/auth/sign-up", "/privacy", "/terms"]) {
+      await page.goto(p);
+      expect(await page.content(), p).not.toMatch(/supabase\.co|vercel\.(app|live|com)/i);
+    }
+    expect([...hosts].filter((h) => /supabase|vercel/i.test(h))).toEqual([]);
   });
 });
 
@@ -56,7 +81,7 @@ test.describe("a visitor", () => {
     clean(w, "landing");
   });
 
-  test("sign-up and login pages render; a wrong password is explained, not an internal error", async ({ page }, info) => {
+  test("sign-up and login pages render; a wrong password is explained, not an internal error", { tag: "@signin" }, async ({ page }, info) => {
     const w = watch(page);
     await page.goto("/auth/sign-up");
     await expect(page.getByRole("button", { name: "יצירת חשבון" })).toBeVisible();
@@ -74,7 +99,8 @@ test.describe("a visitor", () => {
   });
 });
 
-test.describe("a customer books, manages and cancels", () => {
+// @writes: leaves a cancelled booking behind in the business it books at. Never part of a release; run it by hand against a demo business.
+test.describe("a customer books, manages and cancels", { tag: "@writes" }, () => {
   test("the whole journey on the public booking page", async ({ page }, info) => {
     const w = watch(page);
     await page.goto(`/book/${SLUG}`);
@@ -91,10 +117,12 @@ test.describe("a customer books, manages and cancels", () => {
     await page.getByTestId("continue").click();
     await page.getByLabel("שם מלא").fill(`בדיקת סימולציה ${RUN}`);
     await page.getByLabel("טלפון נייד").fill(`050${RUN}`);
+    await page.getByLabel("אימייל").fill(process.env.CLOUD_CUSTOMER_EMAIL ?? "delivered@resend.dev"); // Resend's own test mailbox
+    await page.getByRole("checkbox", { name: /קראתי ואני מסכים/ }).check(); // no force: a forced click can land on the bar at the bottom
     await page.getByTestId("continue").click();
     const outcome = page.getByTestId("done-title").or(page.getByTestId("form-error"));
     await outcome.first().waitFor({ timeout: 30_000 });
-    expect(await page.getByTestId("form-error").count(), `the booking was refused: ${await page.getByTestId("form-error").allInnerTexts()} (see the Vercel runtime log of POST /api/public/${SLUG}/bookings)`).toBe(0);
+    expect(await page.getByTestId("form-error").count(), `the booking was refused: ${await page.getByTestId("form-error").allInnerTexts()} (see the Cloud Run log of POST /api/public/${SLUG}/bookings)`).toBe(0);
     await expect(page.getByTestId("done-status")).toBeVisible();
     await looksRight(page, "booking: done");
     await page.screenshot({ path: `test-results/shots/cloud-booked-${info.project.name}.png`, fullPage: true });
@@ -114,7 +142,7 @@ test.describe("a customer books, manages and cancels", () => {
   });
 });
 
-test.describe("the owner", () => {
+test.describe("the owner", { tag: "@writes" }, () => {
   test.skip(!OWNER || !PASSWORD, "set CLOUD_OWNER_EMAIL and CLOUD_OWNER_PASSWORD to simulate the owner");
 
   test("signs in, sees the agenda and every settings page; manages the team", async ({ page }, info) => {

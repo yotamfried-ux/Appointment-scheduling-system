@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 
 export const metadata: Metadata = {
   title: "סביבת תצוגה מקדימה מבודדת | Tori",
-  description: "סביבת Vercel Preview מבודדת לחלוטין ממסד הנתונים של הייצור.",
+  description: "סביבת תצוגה מקדימה, מבודדת לחלוטין ממסד הנתונים של הייצור.",
   robots: {
     index: false,
     follow: false,
@@ -43,7 +43,7 @@ export default function PreviewModePage() {
                 סביבת תצוגה מקדימה מבודדת
               </h1>
               <p className="mt-3 max-w-xl text-muted-foreground leading-relaxed">
-                גרסה זו נפרסה בסביבת Vercel Preview לבדיקת ממשק, קוד ותצוגה בלבד.
+                גרסה זו נפרסה בסביבת תצוגה מקדימה לבדיקת ממשק, קוד ותצוגה בלבד.
                 כדי להגן על נתוני האמת של המערכת, סביבה זו <strong>מנותקת לחלוטין</strong> ממסד הנתונים של הייצור.
               </p>
             </div>

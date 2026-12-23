@@ -2,6 +2,7 @@
 
 import { Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { PaymentChip } from "@/components/owner/payment-dialog";
 import { ModalityBadge } from "@/components/patterns/modality-badge";
 import { StatusBadge, type AppointmentStatus } from "@/components/patterns/status-badge";
 import { Button } from "@/components/ui/button";
@@ -95,24 +96,25 @@ export function DaySchedule({
                     <button
                       type="button"
                       onClick={() => onSelectAppointment(a)}
-                      className="truncate font-semibold text-start hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
+                      className="min-w-0 font-semibold text-start [overflow-wrap:anywhere] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
                       data-testid={`open-detail-${a.id}`}
                     >
                       {a.customer}
                     </button>
                   ) : (
-                    <span className="truncate font-semibold">{a.customer}</span>
+                    <span className="font-semibold [overflow-wrap:anywhere]">{a.customer}</span>
                   )}
                   <ModalityBadge location={a.location} data-testid={`modality-${a.id}`} />
                   {isNow ? <span className="shrink-0 rounded-full bg-primary px-2 py-0.5 text-[11px] font-semibold text-primary-foreground">{t("owner.today.now")}</span> : null}
                 </div>
-                <p className="truncate text-sm text-muted-foreground">
+                <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">
                   {showPerson && a.personName ? <span data-testid={`person-of-${a.id}`} className="font-medium text-foreground">{a.personName} · </span> : null}
                   {a.service}
                   {a.manual ? <> · {t("owner.agenda.manualTag")}</> : null}
                   {a.outOfHours ? <> · <span className="font-medium text-foreground underline decoration-dotted underline-offset-4">{t("owner.agenda.outOfHoursTag")}</span></> : null}
                   {a.note ? <> · {a.note}</> : null}
                 </p>
+                {a.payments?.length || a.depositDue ? <p className="text-sm"><PaymentChip a={a} /></p> : null}
               </div>
               <StatusBadge status={STATUS_MAP[a.status].badge} label={t(`status.${STATUS_MAP[a.status].key}`)} />
               {renderActions?.(a) ? <div className="col-span-3 flex flex-wrap gap-2 ps-[calc(4.25rem+1rem)] lg:col-span-1 lg:ps-0">{renderActions(a)}</div> : null}

@@ -1,11 +1,14 @@
+# EMERGENCY PATH. Releases normally go through .github/workflows/deploy.yml, which also applies the database migrations and tries the revision without traffic.
+# This file does neither, so it refuses to run until you confirm that scripts/db/migrate-live.sh was applied:
+#   gcloud builds submit --config cloudbuild.yaml --substitutions=_MIGRATIONS_APPLIED=yes .
 # Cloud Build CI + deploy for Appointment-scheduling-system (tori-appointments-d2r).
 # Cloud Run service tori-appointments-staging keeps its runtime env/secrets/Cloud SQL attachment
 # (d2r-management:us-central1:d2r-shared-pg); `gcloud run deploy --source` only replaces the image.
 # NEXT_PUBLIC_* values are inlined at build time and come from Secret Manager (availableSecrets);
-# never pass them as manual substitutions. Run: gcloud builds submit --config cloudbuild.yaml .
+# never pass them as manual substitutions.
 steps:
   - id: ci
-    name: 'node:22'
+    name: 'node:24'
     entrypoint: 'bash'
     env:
       - 'NEXT_PUBLIC_FIREBASE_TENANT_ID_TORI=${_NEXT_PUBLIC_FIREBASE_TENANT_ID_TORI}'
@@ -14,6 +17,8 @@ steps:
     args:
       - '-c'
       - |
+        set -e
+        [ "${_MIGRATIONS_APPLIED}" = yes ] || { echo "Refused: apply the migrations first (docs/runbooks/release-and-rollback.md)"; exit 1; }
         npm ci
         npm run lint
         npm run typecheck
@@ -37,6 +42,7 @@ steps:
         done
         printf 'NEXT_PUBLIC_FIREBASE_TENANT_ID_TORI: "%s"\nNEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: "%s"\nNEXT_PUBLIC_SITE_URL: "%s"\n' '${_NEXT_PUBLIC_FIREBASE_TENANT_ID_TORI}' '${_NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN}' '${_SITE_URL}' >> /tmp/buildenv.yaml
         gcloud run deploy $$S --source . --region=$$R --build-env-vars-file=/tmp/buildenv.yaml --quiet || { echo DEPLOY_FAILED; exit 1; }
+        gcloud run services update-traffic $$S --region=$$R --to-latest --quiet || { echo TRAFFIC_FAILED; exit 1; } # deploy.yml pins the traffic to one revision
         URL=$$(gcloud run services describe $$S --region=$$R --format='value(status.url)')
         CODE=$$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 "$$URL/auth/login" || echo 000)
         echo "smoke /auth/login -> $$CODE (previous revision: $$PREV)"
@@ -55,6 +61,7 @@ availableSecrets:
       env: 'NEXT_PUBLIC_A11Y_CONTACT'
 
 substitutions:
+  _MIGRATIONS_APPLIED: 'no'
   _NEXT_PUBLIC_FIREBASE_TENANT_ID_TORI: 'tori-a8dfz'
   _NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: 'd2r-management.firebaseapp.com'
   _SITE_URL: 'https://turim.d2ryf.com'

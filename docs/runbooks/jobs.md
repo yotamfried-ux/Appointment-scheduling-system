@@ -4,6 +4,7 @@ Jobs:
 - `outbox` (every 5 min) — transactional email delivery and retry
 - `reminders` (every 15 min) — customer appointment reminders
 - `waitlist` (every 5 min) — waitlist slot matching and automatic offer dispatch
+- `payments` (every 5 min) — unanswered payments checked at the provider, unpaid deposit holds released, automatic payment requests, monthly renewals of our own subscriptions
 - `maintenance` (daily 03:20 UTC) — data retention cleanup, stale hold release, daily rollups
 - `monitor` (every 15 min) — end-to-end production liveness, DB readiness, cron SLA, and alerting
 
@@ -23,20 +24,25 @@ from job_runs group by 1;
 select job_name, started_at, error from job_runs where status='failed' order by started_at desc limit 10;
 ```
 
-## 2. Vercel Cron Configuration (Production)
-The system runs on **Vercel Pro**. `vercel.json` defines all five production jobs:
-```json
-{
-  "crons": [
-    { "path": "/api/jobs/outbox",      "schedule": "*/5 * * * *" },
-    { "path": "/api/jobs/reminders",   "schedule": "*/15 * * * *" },
-    { "path": "/api/jobs/waitlist",    "schedule": "*/5 * * * *" },
-    { "path": "/api/jobs/maintenance", "schedule": "20 3 * * *" },
-    { "path": "/api/jobs/monitor",     "schedule": "*/15 * * * *" }
-  ]
-}
+## 2. Google Cloud Scheduler
+Each job is one Cloud Scheduler HTTP job in `tori-appointments-d2r` that sends `Authorization: Bearer $CRON_SECRET`.
+**Whether these exist today was NOT verified** (no cloud credentials in the session that wrote this). Check first: `gcloud scheduler jobs list --project tori-appointments-d2r --location us-central1`.
+```bash
+URL=https://tori-appointments-staging-22krbig4zq-uc.a.run.app
+SECRET=$(gcloud secrets versions access latest --secret CRON_SECRET --project tori-appointments-d2r)
+while read -r name schedule; do
+  gcloud scheduler jobs create http "tori-$name" --project tori-appointments-d2r --location us-central1 \
+    --schedule "$schedule" --time-zone Etc/UTC --uri "$URL/api/jobs/$name" --http-method POST \
+    --headers "Authorization=Bearer $SECRET" --attempt-deadline 90s
+done <<'JOBS'
+outbox */5 * * * *
+reminders */15 * * * *
+waitlist */5 * * * *
+payments */5 * * * *
+maintenance 20 3 * * *
+monitor */15 * * * *
+JOBS
 ```
-Vercel Cron automatically sends `Authorization: Bearer $CRON_SECRET` with each invocation.
 
 ## 3. Manual Job Invocation (CLI / Ops)
 To manually trigger a background job:
@@ -50,6 +56,6 @@ curl -H "Authorization: Bearer $MONITOR_SECRET" https://turim.d2ryf.com/api/jobs
 ```
 
 ## 4. Troubleshooting
-- **401 Unauthorized:** The bearer secret does not match `CRON_SECRET` or `MONITOR_SECRET` configured in Vercel environment variables.
+- **401 Unauthorized:** The bearer secret does not match `CRON_SECRET` or `MONITOR_SECRET` of the Cloud Run service.
 - **403 Forbidden:** A request using `MONITOR_SECRET` attempted to run a simulation (`x-monitor-simulate`) or force retry. Simulations require `CRON_SECRET`.
 - **Row stuck in running:** If a worker crashes during execution, the lease expires automatically after 60 seconds (for monitor) or 5 minutes (for outbox). The next invocation claims the work cleanly.

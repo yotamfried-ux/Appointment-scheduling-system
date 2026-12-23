@@ -4,5 +4,6 @@ import { NextResponse } from "next/server";
 export const dynamic = "force-dynamic";
 
 export function GET() {
-  return NextResponse.json({ status: "ok" }, { headers: { "Cache-Control": "no-store" } });
+  const releaseSha = process.env.RELEASE_SHA; // set by the release pipeline: it proves which commit is answering
+  return NextResponse.json({ status: "ok", ...(releaseSha ? { releaseSha } : {}) }, { headers: { "Cache-Control": "no-store" } });
 }

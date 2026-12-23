@@ -7,7 +7,6 @@ import { ACCEPTANCE_KEY, ACCEPTED } from "./helpers/terms";
 
 // The customer accepts the terms of use and the privacy policy ONCE per browser and version; the acceptance is stored with the booking / waitlist entry.
 // A fresh browser (no remembered acceptance) sees the box; the server refuses a request whose versions are not the current ones.
-test.skip(!process.env.E2E_REAL_SUPABASE, "needs local Supabase");
 test.use({ storageState: { cookies: [], origins: [] } });
 
 let n = 0;

@@ -1,4 +1,7 @@
 # Tori / D2R — מפרט הקשחה משפטית, פרטיות, אבטחה ונגישות (MASTER SPEC)
+
+> **2026-12-22:** this document was written before the move to Google Cloud and is kept as a record. Where it says Supabase read Cloud SQL and Identity Platform; where it says Vercel read Cloud Run and Cloud Scheduler. Current facts: [INFRASTRUCTURE.md](../../INFRASTRUCTURE.md).
+
 **גרסה:** 1.1 · **עודכן:** 2026-11-14 · **סטטוס:** בקרות טכניות, חוזים ויידוע מיושמים בגרסת `2026-11-14`; פריטי רישום עוסק (ינואר 2027), ארכוב הסכמי ספקים ואישור עו"ד/בעלים נותרים לפעולת הבעלים  
 **תחולה:** אפליקציית Next.js, מסד Supabase, פריסות Vercel, דוא"ל Resend, אינטגרציות עתידיות, מסכי בעלי עסקים ולקוחות, נתוני Production, ספקים, תפעול ותיעוד.  
 **מקור:** דוח LR-01–LR-18, `docs/legal/open-decisions.md`, סקירת קוד ומסמכי מדיניות, מסמכי הבירור ב-PR #80, השראה מנוהגי פלטפורמות תורים בישראל (כגון Calmark), והחלטת בעלים שרישום כעוסק פטור מתוכנן לתחילת ינואר 2027.  

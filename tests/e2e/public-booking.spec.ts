@@ -8,7 +8,6 @@ import { ACCEPTED } from "./helpers/terms";
 
 // Public booking against the REAL local stack (docs/04 BKG-*). The API is exercised like an anonymous customer; the database
 // and the owner's JWT (RLS) are the source of truth for what really happened. No mocks.
-test.skip(!process.env.E2E_REAL_SUPABASE, "needs local Supabase: `npm run db:start && source scripts/local-env.sh`");
 
 let ipCounter = 0;
 const freshIp = () => `10.${(Date.now() >> 8) % 250}.${Math.floor(ipCounter / 250) % 250}.${(ipCounter++ % 250) + 1}`;
@@ -295,10 +294,13 @@ test.describe("races and abuse (BKG-02, BKG-12)", () => {
     expect((await anon.rpc("public_catalog", { p_slug: b.slug })).error?.code).toBe("42501");
     expect((await anon.rpc("public_book", { p_business: b.id, p_service: b.services[0].id, p_starts_at: new Date(Date.now() + 5 * 86_400_000).toISOString(), p_full_name: "x y", p_phone: "+972501234567", p_email: null, p_location: "business", p_intake: {}, p_idem_key: idem(), p_request_hash: "h" })).error?.code).toBe("42501");
     expect((await anon.rpc("public_rate_limit", { p_key: "x", p_window_seconds: 60, p_max: 1 })).error?.code).toBe("42501");
-    for (const t of ["appointments", "customers", "booking_idempotency", "token_uses", "domain_events"]) expect((await anon.from(t).select("*")).error?.code, t).toBe("42501");
+    const f = await firstFreeSlot(request, b.slug, b.services[0].id);
+    expect((await post(request, b.slug, body(b.services[0].id, f.date, f.times[0], 77))).status()).toBe(201); // there is something to hide
+    // an anonymous visitor on the application's database role: some tables are closed outright, the others show no row at all
+    const seen = async (t: string) => { const r = await anon.from(t).select("*"); return r.error ? r.error.code : r.data; };
+    for (const t of ["appointments", "customers", "booking_idempotency", "token_uses", "domain_events"]) expect([[], "42501"], t).toContainEqual(await seen(t));
     const owner = await signedInOwner("other-owner"); // an authenticated owner of ANOTHER business is not special either
     expect((await owner.db.rpc("public_catalog", { p_slug: b.slug })).error?.code).toBe("42501");
-    void request;
   });
 });
 

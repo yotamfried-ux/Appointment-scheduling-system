@@ -1,3 +1,4 @@
+import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
@@ -10,10 +11,12 @@ import { ownerPage } from "@/lib/auth/owner-page";
 import { ApiError } from "@/lib/api/http";
 import { customerDetail } from "@/modules/customers/service";
 import { formatMoney, STATUS_LABEL_HE, type StatusKey } from "@/modules/reports/metrics";
+import { customerPackages, loadConnection } from "@/modules/payments/service";
 import { zonedParts } from "@/platform/clock";
 import { z } from "zod";
 import { AnonymizeCustomer } from "./anonymize";
 import { CustomerContactCard } from "./customer-contact-card";
+import { Packages } from "./packages";
 import { NotesForm } from "./notes-form";
 import { PolicyOverride } from "./policy-override";
 
@@ -40,16 +43,18 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
   const gone = c.anonymizedAt !== null;
   const isAdmin = ctx.role === "admin" || ctx.role === "owner";
   const name = gone ? t("anonymizedName") : c.fullName;
-  const [{ data: pol }, { data: crow }] = await Promise.all([
-    ctx.supabase.from("businesses").select("no_show_policy, no_show_threshold").eq("id", ctx.business.id).single(),
-    ctx.supabase.from("customers").select("policy_override").eq("id", c.id).single(),
+  const [packages, connection, { data: pol }, { data: crow }] = await Promise.all([
+    customerPackages(ctx, c.id),
+    loadConnection(ctx),
+    ctx.db.from("businesses").select("no_show_policy, no_show_threshold").eq("id", ctx.business.id).single(),
+    ctx.db.from("customers").select("policy_override").eq("id", c.id).single(),
   ]);
   const policy = (pol?.no_show_policy ?? "off") as "off" | "warn" | "require_approval" | "block";
   const flagged = policy !== "off" && d.stats.noShows60d >= (pol?.no_show_threshold ?? 3);
 
   return (
     <AppShell email={email} width="max-w-4xl" nav={<OwnerNav current="customers" />}>
-      <Link href="/customers" className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline-offset-4 hover:underline">{t("back")}</Link>
+      <Link href="/customers" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-primary underline-offset-4 hover:underline"><ArrowRight className="size-4" aria-hidden />{t("back")}</Link>
       <PageHeader title={name} description={gone ? t("detail.anonymizedNote") : t("detail.since", { date: c.createdAt.slice(0, 10).split("-").reverse().join(".") })} />
       {gone ? null : (
         <CustomerContactCard
@@ -69,6 +74,7 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
         ]}
       />
       {gone || policy === "off" || !(flagged || crow?.policy_override) ? null : <PolicyOverride id={c.id} policy={policy} flagged={flagged} override={Boolean(crow?.policy_override)} />}
+      {gone ? null : <Packages customerId={c.id} items={packages} canSell={isAdmin} connected={connection?.status === "ok"} />}
       {gone ? null : <NotesForm id={c.id} initial={c.notes ?? ""} />}
       <section aria-labelledby="history" className="grid gap-3">
         <h2 id="history" className="text-lg font-semibold">{t("detail.history")}</h2>

@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { devices, expect, type Browser, type BrowserContext, type Page } from "@playwright/test";
-import { extractLink, waitForMail } from "../helpers/mail";
-import { fakeIp, PASSWORD } from "../helpers/business";
+import { newAccount } from "../helpers/identity";
+import { fakeIp, loginAs } from "../helpers/business";
 import { acceptedStorageState } from "../helpers/terms";
 
 // The cast of the user-journey simulations. Nothing here knows how the app works inside: people use pages, mail and links, and the database is only read to check results.
@@ -23,13 +23,8 @@ export async function ownerAtDesk(browser: Browser, baseURL: string): Promise<{ 
 
 /** Sign up with the real form, follow the verification mail, finish onboarding (default services and hours), publish. Returns the public link's slug. */
 export async function ownerSignsUp(page: Page, email: string, businessName: string, kind = "barber"): Promise<{ slug: string }> {
-  await page.goto("/auth/sign-up");
-  await page.getByLabel("אימייל").fill(email);
-  await page.getByLabel("סיסמה", { exact: true }).fill(PASSWORD);
-  await page.getByLabel("אימות סיסמה").fill(PASSWORD);
-  await page.getByRole("button", { name: "יצירת חשבון" }).click();
-  await expect(page).toHaveURL(/\/auth\/sign-up-success/);
-  await page.goto(extractLink((await waitForMail(email)).html, "/auth/confirm"));
+  await newAccount(page.context(), email);
+  await page.goto("/onboarding");
   await expect(page).toHaveURL(/\/onboarding/);
   await page.getByLabel("שם העסק").fill(businessName);
   await page.getByLabel("טלפון ליצירת קשר").fill("050-1234567");
@@ -42,13 +37,7 @@ export async function ownerSignsUp(page: Page, email: string, businessName: stri
   return { slug: link.split("/book/")[1] };
 }
 
-export async function ownerLogsIn(page: Page, email: string) {
-  await page.goto("/auth/login");
-  await page.getByLabel("אימייל").fill(email);
-  await page.getByLabel("סיסמה", { exact: true }).fill(PASSWORD);
-  await page.getByRole("button", { name: "כניסה", exact: true }).click();
-  await page.waitForURL(/\/(dashboard|onboarding)/);
-}
+export const ownerLogsIn = loginAs;
 
 /** From the "first available" click on: continue to the times and return the `wanted`-th time. Late in the day "today" has only a few times left, so a journey that needs the 4th or 7th time of a day takes the next open day instead of depending on the time of day it runs. */
 export async function chooseTime(page: Page, wanted: number) {

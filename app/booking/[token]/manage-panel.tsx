@@ -2,6 +2,7 @@ import { CheckCircle2 } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { AttendButton } from "@/app/booking/[token]/attend-button";
 import { CancelButton } from "@/app/booking/[token]/cancel-button";
+import { DepositCall } from "@/components/payments/deposit-call";
 import { ModalityBadge } from "@/components/patterns/modality-badge";
 import { formatDayLabel } from "@/lib/lab/booking-data";
 import { priceLabel } from "@/lib/price";
@@ -49,6 +50,7 @@ export async function ManagePanel({ token, a, attended }: { token: string; a: Ap
             </div>
           ))}
         </dl>
+        {a.deposit ? <DepositCall deposit={a.deposit} /> : null}
         {active && a.movedByBusinessAt ? <p className="rounded-lg border border-info/40 bg-info-soft p-3 text-sm font-medium text-info-soft-foreground" data-testid="manage-moved">{t("movedByBusiness")}</p> : null}
         {a.canAttend && !attended ? <AttendButton token={token} /> : active && a.attendanceConfirmedAt && !attended ? <p className="rounded-lg border bg-card p-3 text-sm font-medium" data-testid="attend-confirmed">{t("attendConfirmed")}</p> : null}
         {active ? (

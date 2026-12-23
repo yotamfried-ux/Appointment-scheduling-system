@@ -2,7 +2,7 @@ import "server-only";
 import { systemDb } from "@/platform/system-db";
 
 /** How long a job may go without a success before somebody should be told (OPS-06). Roughly two missed runs each. */
-export const EXPECTED_MAX_AGE_MINUTES: Record<string, number> = { outbox: 15, reminders: 45, waitlist: 15, maintenance: 36 * 60 };
+export const EXPECTED_MAX_AGE_MINUTES: Record<string, number> = { outbox: 15, reminders: 45, waitlist: 15, payments: 15, maintenance: 36 * 60 };
 
 export interface JobHealth {
   job: string;

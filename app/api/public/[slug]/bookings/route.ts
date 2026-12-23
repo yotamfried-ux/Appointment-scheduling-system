@@ -6,6 +6,7 @@ import { clientIp, emailLimit, enforce, limitFromHeader } from "@/modules/bookin
 import { catalogOr404 } from "@/modules/booking/public/resolve";
 import { createBooking } from "@/modules/booking/public/service";
 import { kickOutbox } from "@/modules/notifications/service";
+import { sendDepositMessage } from "@/modules/payments/system";
 
 // Public booking (no session). Order matters: cheap limits first, then body validation, then the database decides conflicts.
 export const POST = api<{ slug: string }>(async (req, { slug }) => {
@@ -23,6 +24,7 @@ export const POST = api<{ slug: string }>(async (req, { slug }) => {
   if (phone) await enforce([{ scope: "book-phone", value: `${phone}|${catalog.business.id}`, windowSeconds: 3600, max: 6 }]); // one customer cannot flood a business
   await enforce([emailLimit(req, input.customer.email)]); // the mailbox is the identity: it is limited like the phone, whatever way it is written
   const { booking, replay } = await createBooking(catalog, input, key);
+  if (!replay && booking.deposit) after(() => sendDepositMessage(booking.id)); // spec §9.1
   if (!replay) after(kickOutbox); // the e-mail goes out now; the cron is only the safety net
   return NextResponse.json({ booking }, { status: replay ? 200 : 201, headers: replay ? { "Idempotent-Replay": "true" } : {} });
 }, { lab: false });

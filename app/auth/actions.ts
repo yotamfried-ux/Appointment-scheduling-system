@@ -15,6 +15,7 @@ import {
 import { getTenantAuth } from "@/lib/firebase/admin";
 import { ipFromHeaders } from "@/lib/client-ip";
 import { mailboxKey } from "@/lib/mailbox";
+import { sendVerificationMail } from "@/modules/notifications/auth-mail";
 import { enforce } from "@/modules/booking/public/rate-limit";
 
 export type AuthResult = { ok: true } | { ok: false; errorKey: string };
@@ -110,12 +111,15 @@ export async function resendConfirmationAction(input: { email: unknown }): Promi
     const tenantAuth = getTenantAuth();
     const record = await tenantAuth.getUserByEmail(email.trim());
     if (!record.emailVerified) {
-      await tenantAuth.generateEmailVerificationLink(email.trim(), {
+      const link = await tenantAuth.generateEmailVerificationLink(email.trim(), {
         url: `${await origin()}/auth/verified`,
       });
+      await sendVerificationMail(email.trim(), link);
     }
-  } catch {
-    // Do not leak whether the email exists
+  } catch (e) {
+    // The answer never tells whether the address exists; a real failure (not "no such user") must still be visible to us. No address in the log.
+    const code = (e as { code?: unknown } | null)?.code;
+    if (code !== "auth/user-not-found") console.error(JSON.stringify({ event: "verification_mail_failed", reason: typeof code === "string" ? code : e instanceof Error ? e.name : "unknown" }));
   }
   return { ok: true };
 }

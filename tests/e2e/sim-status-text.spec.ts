@@ -5,7 +5,6 @@ import { fillDay } from "./helpers/sim";
 
 // SIM 8 · Status never rests on colour alone: every state on the owner's day schedule, in the booking time picker and on the waitlist day chips has a visible word.
 // Old behaviour guarded against: a coloured badge / segment / chip with the word missing (or only in a screen-reader-only span).
-test.skip(!process.env.E2E_REAL_SUPABASE, "needs local Supabase: `npm run db:start && source scripts/local-env.sh`");
 
 const LABEL: Record<string, string> = {
   confirmed: "מאושר",

@@ -10,6 +10,7 @@ import { DaySchedule } from "@/components/lab/dashboard/day-schedule";
 import { StatStrip } from "@/components/lab/dashboard/stat-strip";
 import { ManualDialog } from "@/components/owner/manual-dialog";
 import { MoveDialog } from "@/components/owner/move-dialog";
+import { PaymentDialog } from "@/components/owner/payment-dialog";
 import { OfferDialog } from "@/components/owner/offer-dialog";
 import { UndeliveredBanner } from "@/components/owner/undelivered-banner";
 import { WaitlistPanel, type WaitlistEntry } from "@/components/owner/waitlist-panel";
@@ -77,12 +78,12 @@ function shiftMonthIso(iso: string, deltaMonths: number): string {
 }
 
 /** The owner's working day, week, or month: who is coming, what needs a decision, what is free. */
-export function OwnerAgenda() {
+export function OwnerAgenda({ initialDate }: { initialDate?: string } = {}) {
   const t = useTranslations("owner");
   const tRoot = useTranslations();
   const router = useRouter();
   const [view, setView] = useState<CalendarView>("day");
-  const [date, setDate] = useState<string | undefined>(undefined);
+  const [date, setDate] = useState<string | undefined>(initialDate);
   const [load, setLoad] = useState<{ status: "loading" } | { status: "error" } | { status: "ready"; agenda: Agenda }>({ status: "loading" });
   const [state, dispatch] = useReducer(dashboardReducer, { appointments: [] as LabAppointment[] });
   const [inbox, setInbox] = useState<LabAppointment[]>([]);
@@ -90,6 +91,7 @@ export function OwnerAgenda() {
   const [confirming, setConfirming] = useState<string | null>(null);
   const [dialog, setDialog] = useState<{ open: boolean; time: string; date?: string }>({ open: false, time: "" });
   const [offering, setOffering] = useState<WaitlistEntry | null>(null);
+  const [paying, setPaying] = useState<string | null>(null);
   const [moving, setMoving] = useState<LabAppointment | null>(null);
   const [selectedAppt, setSelectedAppt] = useState<LabAppointment | null>(null);
   const [person, setPerson] = useState<string | undefined>(undefined);
@@ -221,19 +223,25 @@ export function OwnerAgenda() {
     ? shownPeople.reduce((sum, p) => sum + gapsIn(appts.filter((a) => a.personId === p.id), p.windows, 30).reduce((s, g) => s + (g.end - g.start), 0), 0)
     : gapsIn(appts, windows, 30).reduce((s, g) => s + (g.end - g.start), 0);
   const isPast = agenda.date < agenda.today;
+  const payingAppt = paying ? appts.find((a) => a.id === paying) : undefined;
   const started = (a: LabAppointment) => isPast || (agenda.now !== null && a.start <= agenda.now);
   const go = (d: string) => setDate(d);
 
+  const payButton = (a: LabAppointment) => {
+    const settled = a.payments?.some((p) => p.kind === "balance" && p.status === "paid");
+    return <Button size="sm" variant={settled ? "ghost" : "outline"} onClick={() => { dismissAllToasts(); setPaying(a.id); }} data-testid={`pay-${a.id}`}>{settled ? "פרטי תשלום" : "תשלום"}</Button>;
+  };
   const rowActions = (a: LabAppointment) => {
     const off = busy.size > 0;
     if (a.status === "completed")
-      return <Button size="sm" variant="ghost" disabled={off} onClick={() => act("noShow", a, [t("agenda.toastNoShow"), "info"])} data-testid={`fix-noshow-${a.id}`}>{t("agenda.fixNoShow")}</Button>;
+      return <>{payButton(a)}<Button size="sm" variant="ghost" disabled={off} onClick={() => act("noShow", a, [t("agenda.toastNoShow"), "info"])} data-testid={`fix-noshow-${a.id}`}>{t("agenda.fixNoShow")}</Button></>;
     if (a.status === "noShow")
       return <Button size="sm" variant="ghost" disabled={off} onClick={() => act("complete", a, [t("agenda.toastCompleted"), "success"])} data-testid={`fix-attended-${a.id}`}>{t("agenda.fixAttended")}</Button>;
     if (a.status !== "confirmed") return null;
     if (started(a))
       return (
         <>
+          {payButton(a)}
           <Button size="sm" variant="ghost" disabled={off} onClick={() => act("complete", a, [t("agenda.toastCompleted"), "success"])} data-testid={`complete-${a.id}`}>{t("agenda.complete")}</Button>
           <Button size="sm" variant="ghost" disabled={off} onClick={() => act("noShow", a, [t("agenda.toastNoShow"), "info"])} data-testid={`noshow-${a.id}`}>{t("agenda.noShow")}</Button>
         </>
@@ -248,6 +256,7 @@ export function OwnerAgenda() {
       );
     return (
       <>
+        {payButton(a)}
         <Button size="sm" variant="ghost" disabled={off} onClick={() => { dismissAllToasts(); setMoving(a); }} data-testid={`move-${a.id}`}>{t("agenda.move")}</Button>
         <Button size="sm" variant="ghost" disabled={off} onClick={() => setConfirming(a.id)} data-testid={`cancel-${a.id}`}>{t("agenda.cancel")}</Button>
       </>
@@ -283,14 +292,14 @@ export function OwnerAgenda() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {/* View Switcher: Daily | Weekly | Monthly */}
-          <div role="group" aria-label="תצוגת יומן" className="inline-flex rounded-lg border bg-card p-1">
+          <div role="group" aria-label="תצוגת יומן" className="inline-flex h-11 rounded-lg border bg-card p-1 max-sm:flex-1 max-sm:[&>button]:flex-1">
             <button
               type="button"
               onClick={() => setView("day")}
               aria-pressed={view === "day"}
               data-testid="view-day"
               className={cn(
-                "rounded-md px-3 py-1.5 text-xs font-semibold transition-colors",
+                "rounded-md px-3 text-xs max-sm:px-2 font-semibold transition-colors",
                 view === "day" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground",
               )}
             >
@@ -302,7 +311,7 @@ export function OwnerAgenda() {
               aria-pressed={view === "week"}
               data-testid="view-week"
               className={cn(
-                "rounded-md px-3 py-1.5 text-xs font-semibold transition-colors",
+                "rounded-md px-3 text-xs max-sm:px-2 font-semibold transition-colors",
                 view === "week" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground",
               )}
             >
@@ -314,7 +323,7 @@ export function OwnerAgenda() {
               aria-pressed={view === "month"}
               data-testid="view-month"
               className={cn(
-                "rounded-md px-3 py-1.5 text-xs font-semibold transition-colors",
+                "rounded-md px-3 text-xs max-sm:px-2 font-semibold transition-colors",
                 view === "month" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground",
               )}
             >
@@ -322,11 +331,11 @@ export function OwnerAgenda() {
             </button>
           </div>
 
-          <Button variant="outline" size="icon" aria-label={t("agenda.prev")} onClick={navPrev} data-testid="day-prev"><ChevronRight aria-hidden /></Button>
-          <Button variant="outline" disabled={agenda.date === agenda.today} onClick={() => go(agenda.today)} data-testid="day-today">{t("agenda.today")}</Button>
-          <Button variant="outline" size="icon" aria-label={t("agenda.next")} onClick={navNext} data-testid="day-next"><ChevronLeft aria-hidden /></Button>
-          <Input type="date" dir="ltr" className="h-11 w-auto text-start" aria-label={t("agenda.goTo")} value={agenda.date} onChange={(e) => e.target.value && go(e.target.value)} data-testid="day-input" />
-          <Button onClick={() => { dismissAllToasts(); setDialog({ open: true, time: "", date: agenda.date }); }} data-testid="new-appointment"><Plus aria-hidden />{t("agenda.newAppointment")}</Button>
+          <Button variant="outline" size="icon" className="size-11" aria-label={t("agenda.prev")} onClick={navPrev} data-testid="day-prev"><ChevronRight aria-hidden /></Button>
+          <Button variant="outline" className="h-11 max-sm:px-3" disabled={agenda.date === agenda.today} onClick={() => go(agenda.today)} data-testid="day-today">{t("agenda.today")}</Button>
+          <Button variant="outline" size="icon" className="size-11" aria-label={t("agenda.next")} onClick={navNext} data-testid="day-next"><ChevronLeft aria-hidden /></Button>
+          <Input type="date" dir="ltr" className="h-11 w-auto text-start max-sm:min-w-0 max-sm:flex-1" aria-label={t("agenda.goTo")} value={agenda.date} onChange={(e) => e.target.value && go(e.target.value)} data-testid="day-input" />
+          <Button className="h-11" onClick={() => { dismissAllToasts(); setDialog({ open: true, time: "", date: agenda.date }); }} data-testid="new-appointment"><Plus aria-hidden />{t("agenda.newAppointment")}</Button>
         </div>
       </div>
 
@@ -387,8 +396,8 @@ export function OwnerAgenda() {
               <p className="rounded-lg border bg-card p-6 text-center text-sm text-muted-foreground" data-testid="no-appointments">{t("agenda.noAppointments")}</p>
             )}
           </section>
-          <div className={cn("grid gap-6", inbox.length > 0 && "order-first xl:order-none")}>
-            <section aria-labelledby="overview-title" className="grid gap-3">
+          <div className="contents xl:grid xl:gap-6">
+            <section aria-labelledby="overview-title" className="grid min-w-0 gap-3">
               <h3 id="overview-title" className="text-base font-semibold">{t("today.overview")}</h3>
               <div className="rounded-xl border bg-card p-4">
                 {windows.length ? (
@@ -403,7 +412,8 @@ export function OwnerAgenda() {
                 )}
               </div>
             </section>
-            <ApprovalsPanel appointments={inbox} onAction={onApproval} busyIds={busy} />
+            {/* on a phone: what waits for an answer, then the day itself, then the rest */}
+            <div className={cn("min-w-0", inbox.length > 0 && "max-xl:order-first")}><ApprovalsPanel appointments={inbox} onAction={onApproval} busyIds={busy} /></div>
             <WaitlistPanel
               entries={agenda.waitlist}
               settings={agenda.settings}
@@ -550,14 +560,14 @@ export function OwnerAgenda() {
                     data-testid={`month-cell-${day.date}`}
                     className={cn(
                       "flex min-h-24 flex-col items-stretch justify-between p-2 text-start transition hover:bg-muted/40 sm:min-h-28 sm:p-2.5",
-                      !inMonth && "opacity-45",
+                      !inMonth && "bg-muted text-muted-foreground",
                       isSelected && "bg-primary/10 ring-1 ring-inset ring-primary",
                     )}
                   >
-                    <div className="flex w-full items-center justify-between gap-1">
+                    <div className="flex w-full flex-col items-start justify-between gap-1 sm:flex-row sm:items-center">
                       <span
                         className={cn(
-                          "inline-flex size-6 items-center justify-center rounded-full text-xs font-bold tabular-nums",
+                          "inline-flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-bold tabular-nums",
                           isToday && "bg-primary text-primary-foreground",
                         )}
                       >
@@ -572,7 +582,7 @@ export function OwnerAgenda() {
                       ) : null}
                     </div>
 
-                    <div className="mt-1.5 grid w-full gap-1">
+                    <div className="mt-1.5 hidden w-full gap-1 sm:grid">
                       {activeAppts.slice(0, 2).map((a) => (
                         <div key={a.id} className="truncate rounded border bg-background px-1.5 py-0.5 text-[11px] leading-tight">
                           <bdi className="font-semibold tabular-nums">{fmt(a.start)}</bdi> {a.customer}
@@ -595,7 +605,7 @@ export function OwnerAgenda() {
                 <h3 className="text-base font-bold">{formatDayLabel(agenda.date)}</h3>
                 <p className="mt-0.5 text-xs text-muted-foreground">
                   {windows.length
-                    ? `שעות פעילות: ${windows.map((w) => `${fmt(w.from)}–${fmt(w.to)}`).join(" · ")}`
+                    ? <>שעות פעילות: {windows.map((w, i) => <span key={w.from}>{i ? " · " : null}<bdi dir="ltr">{fmt(w.from)}–{fmt(w.to)}</bdi></span>)}</>
                     : "סגור לפי שעות הפעילות"}
                 </p>
               </div>
@@ -724,6 +734,8 @@ export function OwnerAgenda() {
           </DialogContent>
         </Dialog>
       ) : null}
+
+      {payingAppt ? <PaymentDialog key={payingAppt.id} a={payingAppt} mode={agenda.payments ?? { connected: false, automatic: false }} onClose={() => setPaying(null)} onChanged={() => void reload()} /> : null}
 
       {moving ? (
         <MoveDialog

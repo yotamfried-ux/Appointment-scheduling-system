@@ -43,10 +43,11 @@ graphify-out/
 /test-results/
 /playwright-report/
 /graphify-out/
-/supabase/.branches/
-/supabase/.temp/
 
 # Strix scan output and the throw-away local test accounts
 strix_runs/
 strix-credentials.txt
 .vitest/
+
+# written into the workspace by google-github-actions/auth
+gha-creds-*.json

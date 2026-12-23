@@ -1,5 +1,5 @@
 // API contracts (docs/03 §6). One Zod schema per request/response, shared by route handlers, the typed client
-// and the contract tests. When the lab store is replaced by Supabase (stages 2–4) these stay unchanged.
+// and the contract tests. The lab store and the database answer in the same shapes.
 import { z } from "zod";
 import { KIND_IDS } from "@/modules/tenancy/business-kind";
 import { normalizePhone } from "@/lib/phone";
@@ -150,6 +150,8 @@ export const BookingDto = z.object({
   personName: z.string().optional(),
   /** Public bookings only: the customer's private management link (shown on screen; e-mail comes with notifications). */
   manageUrl: z.string().optional(),
+  /** Stage 17: the booking is held until this deposit is paid. */
+  deposit: z.object({ url: z.string(), amountNis: z.number() }).optional(),
 });
 export const CreateBookingResponse = z.object({ booking: BookingDto });
 
@@ -195,6 +197,27 @@ export const OwnerAppointmentDto = z.object({
   /** Whose calendar the appointment is in (stage 16). */
   personId: z.string(),
   personName: z.string(),
+  /** Stage 17. What this visit costs, what was paid, and the open request. Only a status, a reference and a link (spec §6). */
+  customerId: z.string().optional(),
+  priceCents: z.number().int().optional(),
+  owedCents: z.number().int().optional(),
+  depositDue: z.boolean().optional(),
+  payments: z
+    .array(
+      z.object({
+        id: z.string(),
+        kind: z.enum(["balance", "deposit", "package"]),
+        method: z.enum(["link", "cash", "bank_transfer", "pos", "package"]),
+        status: z.enum(["pending", "paid"]),
+        amountCents: z.number().int(),
+        sent: z.boolean(),
+        reference: z.string().optional(),
+        documentNumber: z.string().optional(),
+        documentUrl: z.string().optional(),
+        documentFailed: z.boolean().optional(),
+      }),
+    )
+    .optional(),
 });
 export const OwnerWaitlistEntryDto = z.object({
   id: z.string(),
@@ -234,6 +257,8 @@ export const OwnerAgendaResponse = z.object({
   settings: z.object({ waitlistEnabled: z.boolean(), waitlistAutoOffer: z.boolean() }),
   /** What the subscription allows (BIL-08): the panel shows an upsell instead of a feature the plan does not include. */
   billing: z.object({ state: z.enum(["trial", "active", "grace", "degraded"]), features: z.object({ waitlist: z.boolean(), export: z.boolean() }) }).optional(),
+  /** Stage 17: is there a working payment method, and does Tori send the WhatsApp message itself? */
+  payments: z.object({ connected: z.boolean(), automatic: z.boolean() }).optional(),
   /** Cheap change marker: the client polls `/api/owner/version` and reloads only when it differs. */
   version: z.string(),
   services: z.array(

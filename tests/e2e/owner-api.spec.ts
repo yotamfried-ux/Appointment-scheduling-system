@@ -12,7 +12,7 @@ test.describe("owner API", () => {
     const get = await request.get("/api/owner/appointments");
     expect(get.status()).toBe(401);
     expect(C.ApiErrorBody.parse(await get.json()).error.code).toBe("UNAUTHENTICATED");
-    const origin = "http://127.0.0.1:3100";
+    const origin = "http://localhost:3100";
     const mk = await request.post("/api/owner/appointments", { data: {}, headers: { origin } });
     expect(mk.status()).toBe(401);
     const tr = await request.post("/api/owner/appointments/00000000-0000-0000-0000-000000000000/transition", { data: { action: "approve" }, headers: { origin } });

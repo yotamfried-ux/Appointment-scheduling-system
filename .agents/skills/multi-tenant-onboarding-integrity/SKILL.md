@@ -36,7 +36,7 @@ description: >-
   // אם סופק סלאג מפורש, מנסים אך ורק אותו! אין fallback שקט למספרים.
   const candidates = input.slug ? [input.slug] : slugCandidates(input.name, Math.random);
   for (const slug of candidates) {
-    const { data, error } = await supabase.rpc("create_business", { ... });
+    const { data, error } = await db.rpc("create_business", { ... });
     if (!error) return { ok: true, value: data };
     const code = mapRpcError(error);
     // אם זו שגיאה של שם עסק תפוס או שנגמרו המועמדים - עוצרים מיד!

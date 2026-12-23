@@ -3,7 +3,6 @@ import { loginAs, makeBusiness, todayLocal } from "./helpers/business";
 
 // Motion library (MOTION-AND-INTERACTIONS): with the visitor's "reduce motion" setting nothing may animate for longer than an instant (no auto-playing movement),
 // and the same pages still work. Without the setting, the page may animate (the control proves the check can see animations).
-test.skip(!process.env.E2E_REAL_SUPABASE, "needs local Supabase");
 test.use({ reducedMotion: "reduce" });
 
 const running = (page: Page) =>

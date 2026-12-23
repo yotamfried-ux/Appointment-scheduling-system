@@ -45,6 +45,16 @@ export function checkEnv(env) {
   const billing = env.BILLING_PROVIDER || "manual";
   if (billing === "fake") err("BILLING_PROVIDER", "the fake billing provider is refused in production");
   if (billing === "manual") warn("BILLING_PROVIDER", "manual: no payment provider is connected, subscriptions are recorded by a platform admin");
+  if (billing === "sumit") {
+    need("SUMIT_COMPANY_ID", (v) => /^\d+$/.test(v.trim()), "must be the SUMIT company number");
+    need("SUMIT_API_KEY", (v) => v.trim().length >= 10, "does not look like a SUMIT API key");
+  }
+  // customers' payments: the businesses' provider keys are encrypted with this
+  need("PAYMENTS_ENCRYPTION_KEY", (v) => Buffer.from(v, "base64").length === 32 && new Set(Buffer.from(v, "base64")).size > 8, "must be 32 random bytes in base64 (openssl rand -base64 32)");
+  if (has("GROW_SANDBOX") && env.GROW_SANDBOX !== "0") err("GROW_SANDBOX", "Grow's test environment must not be used in production");
+  const wa = ["WHATSAPP_PHONE_NUMBER_ID", "WHATSAPP_ACCESS_TOKEN", "WHATSAPP_TEMPLATE_PAYMENT"];
+  if (wa.some(has) && !wa.every(has)) err("WHATSAPP_*", `set all of ${wa.join(", ")} or none`);
+  if (!wa.some(has)) warn("WHATSAPP_*", "not configured: payment links are sent from the business owner's own WhatsApp");
   // test switches must not exist in production at all
   for (const n of ["ALLOW_TEST_LIMIT_HEADER", "ALLOW_TEST_CLOCK", "ALLOW_TEST_LEGAL_GATE", "ALLOW_NON_PRODUCTION_DEFAULTS"]) if (has(n)) err(n, "a test switch must not be set in production");
   if (env.LEGAL_GATE === "off") err("LEGAL_GATE", "the terms gate must not be switched off in production");

@@ -3,7 +3,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 
 import { isPreviewEnvironment, isPreviewWithoutDb } from "@/lib/preview-isolation";
-import { createClient } from "@/lib/supabase/server";
+import { createClient } from "@/lib/db/server";
 import { systemDb } from "@/platform/system-db";
 import { NextRequest } from "next/server";
 import { proxy } from "@/proxy";
@@ -85,13 +85,13 @@ describe("Preview Isolation & Protection", () => {
       const res = await proxy(req);
       expect(res.headers.get("x-middleware-rewrite")).toContain("/preview-mode");
     });
-    it("allows static informational legal pages through without supabase in CSP", async () => {
+    it("allows static informational legal pages through without a database host in CSP", async () => {
       const req = new NextRequest("https://turim.d2ryf.com/privacy");
       const res = await proxy(req);
       expect(res.headers.get("x-middleware-rewrite")).toBeNull();
       const csp = res.headers.get("content-security-policy");
       expect(csp).toBeDefined();
-      expect(csp).not.toContain("supabase.co");
+      expect(csp).not.toMatch(/sql|postgres/i);
     });
   });
 });

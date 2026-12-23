@@ -1,4 +1,7 @@
 # Tori — security incident and litigation evidence runbook
+
+> **2026-12-22:** this document was written before the move to Google Cloud and is kept as a record. Where it says Supabase read Cloud SQL and Identity Platform; where it says Vercel read Cloud Run and Cloud Scheduler. Current facts: [INFRASTRUCTURE.md](../../INFRASTRUCTURE.md).
+
 Status: DRAFT / tabletop not yet performed. Owner is incident lead until a backup contact is designated.
 
 ## Immediate response

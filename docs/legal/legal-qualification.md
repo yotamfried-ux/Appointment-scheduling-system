@@ -1,5 +1,7 @@
 # Legal qualification (reconciled 2026-11-14)
 
+> **2026-12-22:** this document was written before the move to Google Cloud and is kept as a record. Where it says Supabase read Cloud SQL and Identity Platform; where it says Vercel read Cloud Run and Cloud Scheduler. Current facts: [INFRASTRUCTURE.md](../../INFRASTRUCTURE.md).
+
 Product: "תורים" (brand) / D2R (operator), multi-tenant appointment-booking SaaS for small businesses, web only. Environments: local (pgTAP, Playwright), Production (Vercel `fra1` + Supabase `eu-central-1` `abhadytskhgwkrlmceew`, historical Singapore test project deleted).
 
 ## 1. Scope facts (reconciled)

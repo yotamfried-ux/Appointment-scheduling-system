@@ -1,15 +1,15 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
+import { createClient } from "@/lib/db/server";
 import { isPlatformAdmin, listBusinesses } from "@/modules/admin/service";
 import { BOM, csvRow } from "@/modules/reports/csv";
 
 export async function GET(request: Request) {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const db = await createClient();
+  const { data: { user } } = await db.auth.getUser();
   if (!user) {
     return new NextResponse("Unauthorized", { status: 401 });
   }
-  const isAdmin = await isPlatformAdmin(supabase);
+  const isAdmin = await isPlatformAdmin(db);
   if (!isAdmin) {
     return new NextResponse("Forbidden: Platform administrator privilege required", { status: 403 });
   }
@@ -20,7 +20,7 @@ export async function GET(request: Request) {
   const from = searchParams.get("from") ?? undefined;
   const to = searchParams.get("to") ?? undefined;
 
-  const businesses = await listBusinesses(supabase, {
+  const businesses = await listBusinesses(db, {
     search,
     status,
     from,

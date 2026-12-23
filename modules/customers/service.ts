@@ -41,7 +41,7 @@ export interface CustomerDuplicate {
 
 export async function listCustomers(ctx: OwnerCtx, o: { q?: string; sort?: CustomerSort; page?: number; filter?: "missing_email" | "duplicates" }) {
   const page = Math.max(1, o.page ?? 1);
-  const { data, error } = await ctx.supabase.rpc("owner_customers", {
+  const { data, error } = await ctx.db.rpc("owner_customers", {
     p_business: ctx.business.id,
     p_search: o.q?.trim() || null,
     p_sort: o.sort ?? "last_visit",
@@ -68,7 +68,7 @@ export interface CustomerDetail {
 }
 
 export async function customerDetail(ctx: OwnerCtx, id: string): Promise<CustomerDetail> {
-  const { data, error } = await ctx.supabase.rpc("owner_customer_detail", { p_customer: id });
+  const { data, error } = await ctx.db.rpc("owner_customer_detail", { p_customer: id });
   if (error) throw mapError(error);
   if (!data) throw fail("NOT_FOUND", "לא נמצא.");
   const res = data as CustomerDetail;
@@ -83,7 +83,7 @@ export async function searchCustomers(
   query: string,
   limit = 10
 ): Promise<{ id: string; fullName: string; phone: string; email: string | null; lastVisit: string | null }[]> {
-  const { data, error } = await ctx.supabase.rpc("owner_customers", {
+  const { data, error } = await ctx.db.rpc("owner_customers", {
     p_business: ctx.business.id,
     p_search: query.trim() || null,
     p_sort: "last_visit",
@@ -109,7 +109,7 @@ export async function updateCustomer(
   const phone = normalizePhone(input.phone);
   if (!phone) throw fail("VALIDATION_FAILED", "הבקשה אינה תקינה.", [{ field: "phone", message: "מספר הטלפון אינו תקין." }]);
   const email = input.email?.trim() || null;
-  const { error } = await ctx.supabase.rpc("update_customer_details", {
+  const { error } = await ctx.db.rpc("update_customer_details", {
     p_customer: id,
     p_full_name: input.fullName.trim(),
     p_phone: phone,
@@ -129,7 +129,7 @@ export async function mergeCustomers(
   sourceId: string,
   targetId: string
 ): Promise<{ ok: boolean; targetId: string; appointmentsMoved: number }> {
-  const { data, error } = await ctx.supabase.rpc("merge_customers", {
+  const { data, error } = await ctx.db.rpc("merge_customers", {
     p_source_id: sourceId,
     p_target_id: targetId,
   });
@@ -141,7 +141,7 @@ export async function mergeCustomers(
 }
 
 export async function setNotes(ctx: OwnerCtx, id: string, notes: string): Promise<void> {
-  const { error } = await ctx.supabase.rpc("set_customer_notes", { p_customer: id, p_notes: notes });
+  const { error } = await ctx.db.rpc("set_customer_notes", { p_customer: id, p_notes: notes });
   if (error) {
     if (error.message.includes("anonymized")) throw fail("INVALID_TRANSITION", "הלקוח הזה כבר נמחק, אי אפשר לערוך הערות.");
     throw mapError(error);
@@ -149,12 +149,12 @@ export async function setNotes(ctx: OwnerCtx, id: string, notes: string): Promis
 }
 
 export async function setPolicyOverride(ctx: OwnerCtx, id: string, override: boolean): Promise<void> {
-  const { error } = await ctx.supabase.rpc("set_customer_policy_override", { p_customer: id, p_override: override });
+  const { error } = await ctx.db.rpc("set_customer_policy_override", { p_customer: id, p_override: override });
   if (error) throw mapError(error);
 }
 
 export async function anonymize(ctx: OwnerCtx, id: string): Promise<"anonymized" | "already"> {
-  const { data, error } = await ctx.supabase.rpc("anonymize_customer", { p_customer: id });
+  const { data, error } = await ctx.db.rpc("anonymize_customer", { p_customer: id });
   if (error) throw mapError(error);
   const outcome = (data as { outcome: string } | null)?.outcome;
   if (outcome === "has_upcoming") throw fail("INVALID_TRANSITION", "ללקוח יש תורים עתידיים. בטלו אותם או סיימו אותם ואז נסו שוב.");
