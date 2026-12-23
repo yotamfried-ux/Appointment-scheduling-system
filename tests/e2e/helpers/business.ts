@@ -62,15 +62,30 @@ export const fakeIp = () => `10.${Math.floor(Math.random() * 250)}.${Math.floor(
 
 /** A customer books through the real public API (own IP so the per-IP limits never interfere). */
 export async function publicBook(request: APIRequestContext, b: TestBusiness, date: string, time: string, n: number, serviceIndex = 0, email?: string | null) {
+  if (email === null) return bookWithoutEmail(b, date, time, n, serviceIndex);
   const r = await request.post(`/api/public/${b.slug}/bookings`, {
     data: { serviceId: b.services[serviceIndex].id, date, time, location: "business", acceptedTerms: ACCEPTED, customer: { ...customer(n), ...(email ? { email } : {}) }, intake: {} },
     headers: { "x-forwarded-for": fakeIp(), "idempotency-key": `idem-${Math.random().toString(36).slice(2)}-${n}` },
   });
   expect(r.status(), await r.text()).toBe(201);
   const booking = (await r.json()).booking as { id: string; date: string; time: string };
-  // `email: null` = an appointment that has no address on file (a walk-in the owner entered): the public form always asks for one now, so the address is removed afterwards, the way erasure does
-  if (email === null) sql(`set session_replication_role = replica; update public.customers set email = null, email_key = null where id = (select customer_id from public.appointments where id = '${booking.id}'); update public.appointments set contact_email = null where id = '${booking.id}'; set session_replication_role = origin;`);
   return booking;
+}
+
+/**
+ * An appointment that has no address on file (a walk-in the owner entered). The public form always asks for one, so the same booking function runs here and the address is removed,
+ * the way erasure does, in ONE transaction: a parallel spec's outbox run must never see the appointment while it still has an address (it would send the message).
+ */
+function bookWithoutEmail(b: TestBusiness, date: string, time: string, n: number, serviceIndex: number) {
+  const c = customer(n);
+  const id = sql(`create temp table made on commit drop as select (public.public_book_team('${b.id}', '${b.services[serviceIndex].id}', ('${date} ${time}'::timestamp at time zone 'Asia/Jerusalem'), '${c.fullName}', '${c.phone}', '${c.email}',
+      'business', '{}'::jsonb, 'idem-${rand()}-${n}', '${rand()}', array(select id from public.resources where business_id = '${b.id}'), false, '${ACCEPTED.terms}', '${ACCEPTED.privacy}')->>'id')::uuid as id;
+    set local session_replication_role = replica;
+    update public.customers set email = null, email_key = null where id = (select a.customer_id from public.appointments a join made on made.id = a.id);
+    update public.appointments set contact_email = null where id = (select id from made);
+    select id from made;`);
+  expect(id).toMatch(/^[0-9a-f-]{36}$/);
+  return { id, date, time };
 }
 
 /** The `nth` bookable day (0 = first). Specs that depend on global jobs pick distinct days, two or more apart, so their time windows never overlap. */

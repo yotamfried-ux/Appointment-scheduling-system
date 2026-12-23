@@ -194,7 +194,7 @@ jobs:
           set -euo pipefail
           TAG="cand-${GITHUB_SHA::7}"
           gcloud run deploy "$SERVICE" --project="$GCP_PROJECT" --region="$GCP_REGION" --image="$IMAGE_REF" --no-traffic --tag="$TAG" \
-            --update-env-vars="RELEASE_SHA=$GITHUB_SHA" --update-labels="commit-sha=$GITHUB_SHA" --quiet
+            --remove-env-vars=ALLOW_NON_PRODUCTION_DEFAULTS --update-env-vars="RELEASE_SHA=$GITHUB_SHA" --update-labels="commit-sha=$GITHUB_SHA" --quiet
           gcloud run services describe "$SERVICE" --project="$GCP_PROJECT" --region="$GCP_REGION" --format=json > /tmp/service.json
           URL="$(jq -r --arg t "$TAG" '.status.traffic[] | select(.tag == $t) | .url' /tmp/service.json)"
           REV="$(jq -r --arg t "$TAG" '.status.traffic[] | select(.tag == $t) | .revisionName' /tmp/service.json)"

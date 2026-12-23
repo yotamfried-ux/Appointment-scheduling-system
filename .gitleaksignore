@@ -11,3 +11,11 @@
 # False positive: a fixed canary value in the CI workflow (replaced by a random per-run value in the next commit). Not a secret.
 252374d9bd650ce70009293fa73f3685dce906e2:.github/workflows/ci.yml:generic-api-key:29
 252374d9bd650ce70009293fa73f3685dce906e2:.github/workflows/ci.yml:generic-api-key:32
+# False positives: the same kind of invented placeholder values in the check:env unit test. No secret material.
+24db71bb88f764291f559722461dc8876990e52d:tests/unit/check-env.test.ts:generic-api-key:16
+24db71bb88f764291f559722461dc8876990e52d:tests/unit/check-env.test.ts:generic-api-key:48
+ccdda22764e0287856d4ba0aecdae4fd418dd14c:tests/unit/check-env.test.ts:generic-api-key:16
+ccdda22764e0287856d4ba0aecdae4fd418dd14c:tests/unit/check-env.test.ts:generic-api-key:48
+# False positives: the text of a command (gcloud secrets list --project=...). No secret material.
+2fceca8c3982e5a22288542ae16c59ecae30f61e:docs/infrastructure/manifest.json:generic-api-key:74
+2fceca8c3982e5a22288542ae16c59ecae30f61e:INFRASTRUCTURE.md:generic-api-key:54
