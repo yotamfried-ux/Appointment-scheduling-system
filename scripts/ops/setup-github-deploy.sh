@@ -39,6 +39,7 @@ elif command -v python3 >/dev/null; then # the same comparison, for a machine wi
 import json, sys
 service, manifest = (json.load(open(p, encoding="utf-8")) for p in sys.argv[1:3])
 names = {e["name"] for e in service["spec"]["template"]["spec"]["containers"][0].get("env", [])}
+if "DATABASE_URL" in names: names.add("CLOUD_SQL_DATABASE_URL")  # the code accepts either name
 missing = [n for n in manifest["required_env_vars"] if not n.startswith("NEXT_PUBLIC_") and n not in names]
 print("missing: " + ", ".join(missing) if missing else "nothing is missing")
 old = sorted(n for n in names if n.startswith(("ALLOW_", "SUPABASE_", "NEXT_PUBLIC_SUPABASE_", "VERCEL")))
